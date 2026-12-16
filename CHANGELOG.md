@@ -13,6 +13,11 @@ package release.
 - Image-sequence export: the Frames tab can download the whole frame sequence as a ZIP of PNG
   frames (`buildFramesZip`), ready for any animation or GIF tool. The raster-to-PNG step is
   injectable, so the ZIP assembly is fully tested without a canvas.
+- Self-hosting files: a two-stage `Dockerfile` (node build → nginx static serve), hardened
+  `docker/nginx.conf` (SPA fallback, immutable asset caching, security headers), and
+  `.dockerignore`. **Not yet build-verified**: the development machine's WSL service is
+  disabled, so no Docker daemon could run here. The image build and a container smoke test
+  must pass before the roadmap item is checked off.
 
 ### Planned
 

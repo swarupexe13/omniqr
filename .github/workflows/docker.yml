@@ -1,0 +1,63 @@
+name: Docker
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and smoke-test self-hosted image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build image
+        run: docker build -t omniqr:selftest .
+
+      - name: Smoke-test the served app
+        run: |
+          docker run -d --rm -p 8080:80 --name omniqr-selftest omniqr:selftest
+          trap 'docker logs omniqr-selftest; docker stop omniqr-selftest' EXIT
+
+          up=false
+          for _ in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8080/ >/dev/null 2>&1; then
+              up=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$up" != "true" ]; then
+            echo "::error::container never started serving"
+            exit 1
+          fi
+
+          # The app shell must contain the React mount point.
+          curl -fsS http://127.0.0.1:8080/ | grep -q 'id="root"'
+
+          # PWA assets must be served.
+          curl -fsS -o /dev/null http://127.0.0.1:8080/manifest.webmanifest
+          curl -fsS -o /dev/null http://127.0.0.1:8080/sw.js
+          curl -fsS -o /dev/null http://127.0.0.1:8080/icons/icon-192.png
+
+          # SPA fallback: an unknown path must serve the app shell, not 404.
+          code=$(curl -fsS -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/some/route)
+          if [ "$code" != "200" ]; then
+            echo "::error::SPA fallback returned $code"
+            exit 1
+          fi
+
+          echo "Docker smoke test passed."

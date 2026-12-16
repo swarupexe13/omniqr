@@ -1,0 +1,10 @@
+# Keep the build context small: only sources needed for the web build.
+*
+!package.json
+!package-lock.json
+!apps/web/**
+!packages/core/**
+**/node_modules
+**/dist
+**/coverage
+**/.vitest
