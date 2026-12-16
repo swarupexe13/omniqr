@@ -29,6 +29,8 @@ Phase 5 are complete.**
   and integrity verification (SHA-256).
 - Split text into multiple QR frames with XOR parity erasure recovery, then reassemble them from
   pasted frame texts — including recovery of lost frames (Frames tab).
+- Split a small file into integrity-checked QR codes with compression and rebuild the exact file
+  from pasted frame texts (Files tab).
 - Inspect the exact encoded payload before exporting.
 - Choose error correction from L, M, Q, or H.
 - Download a PNG at 512, 1024, or 2048 px.
@@ -69,7 +71,7 @@ npm run check
 ```
 
 This runs formatting checks, ESLint, TypeScript checks, unit and integration tests, and a
-production build. The current suite is 163 automated tests: 135 in the core package and 28 in the web
+production build. The current suite is 171 automated tests: 136 in the core package and 35 in the web
 application. Exported PNGs for both a plain link and a Wi-Fi preset were additionally decoded with
 OpenCV's independent QR detector in a real browser session; these are one-off manual checks, not yet
 CI tests. Individual commands:

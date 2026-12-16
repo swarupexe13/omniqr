@@ -14,7 +14,21 @@ package release.
   count, preview and export every frame as SVG, copy the raw frame texts, and reassemble a payload
   from pasted frame texts with parity recovery of lost frames.
 - Core `encodeDataToFrameStrings()` primitive exposing the base64url frame texts used by the UI.
+- File transfer web UI ("Files" tab): split a small file (up to 256 KB in the UI) into integrity-
+  checked QR codes with optional compression, and reassemble the exact file from pasted frame
+  texts with SHA-256 verification and a safe download name.
+- `scripts/verify.ps1`: local verification gate that mirrors CI step-for-step and stops at the
+  first failure with a non-zero exit code, so truncated or interleaved output can never mask a
+  failed check.
 - Footer version string corrected to the current release.
+
+### Fixed
+
+- Binary encoding now reports the post-compression chunk count in every frame header. Previously a
+  compressible multi-chunk file produced fewer chunks than the header claimed, and reassembly
+  rejected its own output. Covered by a new regression test.
+- Web download helper satisfies the strict `BlobPart` typing (plain `ArrayBuffer`-backed copy) so
+  type checking passes on all supported Node/TypeScript combinations.
 
 ### Changed
 

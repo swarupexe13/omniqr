@@ -18,6 +18,7 @@ import { ScanView } from './components/ScanView';
 import { HistoryView } from './components/HistoryView';
 import { SettingsView } from './components/SettingsView';
 import { MultiFrameView } from './components/MultiFrameView';
+import { FileTransferView } from './components/FileTransferView';
 import {
   ArrowUpRightIcon,
   AlertIcon,
@@ -27,6 +28,7 @@ import {
   FolderIcon,
   GearIcon,
   LayersIcon,
+  UploadIcon,
 } from './components/icons';
 import { detectInput } from './lib/classify';
 import { cn } from './lib/cn';
@@ -92,6 +94,7 @@ export function App() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [multiFrameOpen, setMultiFrameOpen] = useState(false);
+  const [fileTransferOpen, setFileTransferOpen] = useState(false);
 
   const payload = mode === 'text' ? text : structuredPayload;
 
@@ -211,6 +214,15 @@ export function App() {
             >
               <LayersIcon className="size-3.5" />
               <span className="font-mono text-[10.5px] uppercase">Frames</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setFileTransferOpen(true)}
+              className="hidden h-9 items-center gap-2 border border-line px-3 text-[12px] text-ink-muted hover:border-ink/40 hover:text-ink hover:bg-surface sm:inline-flex"
+              aria-label="File transfer codes"
+            >
+              <UploadIcon className="size-3.5" />
+              <span className="font-mono text-[10.5px] uppercase">Files</span>
             </button>
             <button
               type="button"
@@ -672,6 +684,17 @@ export function App() {
           aria-labelledby="multiframe-title"
         >
           <MultiFrameView onClose={() => setMultiFrameOpen(false)} />
+        </div>
+      )}
+
+      {fileTransferOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="filetransfer-title"
+        >
+          <FileTransferView onClose={() => setFileTransferOpen(false)} />
         </div>
       )}
     </div>
