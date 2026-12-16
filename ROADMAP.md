@@ -114,7 +114,8 @@ It will not be labelled production-ready without reproducible evidence.
 - [ ] Developer API docs and published package interfaces
 - [ ] TypeScript SDK and WebAssembly package
 - [ ] PWA/offline installation
-- [ ] Self-hosted deployment and Docker image
+- [x] Self-hosted Docker image (two-stage build + hardened nginx; built and smoke-tested in CI
+      on every push; nothing is published or deployed)
 - [ ] Optional desktop and mobile shells
 - [x] Bulk generation from CSV (CLI `bulk` command and the web "Bulk" tab with ZIP download)
 - [ ] Optional dynamic/editable QR service
