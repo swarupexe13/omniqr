@@ -289,10 +289,10 @@ export async function chunkFile(
   }
 
   const maxPayload = maxPayloadBytesPerChunk(options.errorCorrectionLevel);
-  const totalChunks = Math.ceil(file.size / maxPayload);
-  if (totalChunks > options.maxChunks) {
+  const estimatedChunks = Math.ceil(file.size / maxPayload);
+  if (estimatedChunks > options.maxChunks) {
     throw new BinaryError(
-      `File would require ${totalChunks} chunks, exceeding maximum ${options.maxChunks}.`,
+      `File would require ${estimatedChunks} chunks, exceeding maximum ${options.maxChunks}.`,
     );
   }
 
@@ -324,6 +324,15 @@ export async function chunkFile(
     } catch {
       // Compression failed; proceed uncompressed
     }
+  }
+
+  // The authoritative chunk count is computed after compression: compressible
+  // files produce fewer (smaller) chunks than the uncompressed estimate.
+  const totalChunks = Math.ceil(workingBytes.byteLength / maxPayload);
+  if (totalChunks > options.maxChunks) {
+    throw new BinaryError(
+      `File would require ${totalChunks} chunks, exceeding maximum ${options.maxChunks}.`,
+    );
   }
 
   const chunks: ChunkFrame[] = [];

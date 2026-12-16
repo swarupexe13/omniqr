@@ -190,6 +190,27 @@ describe('binary.ts — OmniQR Binary', () => {
       expect(result.data).toEqual(content);
     });
 
+    it('reassembles a compressible multi-chunk file', async () => {
+      const maxPayload = maxPayloadBytesPerChunk('M');
+      // Highly compressible content spanning multiple chunks before compression.
+      const content = new Uint8Array(maxPayload * 2 + 100).fill(0x61); // 'a' repeated
+      const file = new File([content], 'repeat.bin', { type: 'application/octet-stream' });
+
+      const chunks = await chunkFile(file, DEFAULT_BINARY_OPTIONS); // compress: true
+
+      if (typeof CompressionStream !== 'undefined') {
+        // The repetitive payload must compress into a single chunk, and the
+        // header must report the post-compression count (regression guard).
+        expect(chunks.length).toBe(1);
+        expect(chunks[0]!.header.flags & 0x02).toBe(0x02); // compressed flag
+      }
+
+      const result = await reassembleChunks(chunks);
+      expect(result.metadata.name).toBe('repeat.bin');
+      expect(result.metadata.size).toBe(content.length);
+      expect(result.data).toEqual(content);
+    });
+
     it('rejects chunks from different files', async () => {
       const content1 = new TextEncoder().encode('File one content here');
       const content2 = new TextEncoder().encode('File two content here');
