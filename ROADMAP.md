@@ -86,10 +86,13 @@ It will not be labelled production-ready without reproducible evidence.
 
 ## Phase 5 — Advanced visual encoding
 
-- [ ] Colour barcode research and a versioned custom protocol
+- [x] Colour barcode research (prior-art review in `docs/research/phase-5-colour-codes.md`)
+- [ ] Colour mode protocol design and implementation (gated on the research evidence bar)
 - [x] Multi-frame QR with missing-frame recovery (core library: `OMQM` frame format, XOR parity
       erasure recovery, CRC32 per frame)
-- [ ] Fountain/erasure-code evaluation (including RaptorQ, RFC 6330)
+- [x] Fountain/erasure-code evaluation including RaptorQ/RFC 6330
+      (`docs/research/phase-5-fountain-codes.md`; decision: keep XOR parity for v1, revisit at
+      Phase 6)
 - [ ] Animation and image-sequence exports
 - [ ] Cross-device decoding benchmarks
 

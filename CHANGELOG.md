@@ -8,6 +8,13 @@ package release.
 
 ## [Unreleased]
 
+### Added
+
+- Phase 5 research notes with real prior-art citations: colour barcode survey (HiQ, per-channel
+  and multiplexing approaches, physical distortion classes) and fountain/erasure-code evaluation
+  (RFC 6330, existing implementations, patent and conformance considerations, recommendation to
+  keep XOR parity for `OMQM` v1).
+
 ### Planned
 
 - Web UI for CSV bulk generation.
