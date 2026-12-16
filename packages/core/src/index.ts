@@ -121,3 +121,13 @@ export {
   type ErrorCorrectionLevel,
   type QrMatrix,
 } from './types';
+export {
+  encodeDataToQrMatrices,
+  decodeFramesToData,
+  DEFAULT_MULTI_FRAME_OPTIONS,
+  type MultiFrameOptions,
+  type MultiFrameResult,
+  type MultiFrameDecodeOptions,
+  type MultiFrameDecodeResult,
+} from './multiFrame';
+export { MultiFrameError } from './multiFrame';

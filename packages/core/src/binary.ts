@@ -100,7 +100,10 @@ const FRAME_OVERHEAD_BYTES = 4 + 1 + 1 + 4 + 4 + 4 + 32 + 32; // 82 bytes
  */
 export function maxPayloadBytesPerChunk(errorCorrectionLevel: ErrorCorrectionLevel): number {
   const capacity = MAX_VERSION_40_CAPACITY[errorCorrectionLevel];
-  return Math.max(1, capacity - FRAME_OVERHEAD_BYTES);
+  // Account for base64url encoding overhead (~33%) and QR encoder overhead:
+  // ceil(N/3) * 4 <= capacity, so N <= floor(capacity * 3 / 4)
+  // Use a safety margin of 0.75 to account for QR encoder variations
+  return Math.max(1, Math.floor((((capacity - FRAME_OVERHEAD_BYTES) * 3) / 4) * 0.9));
 }
 
 function readUint8(data: Uint8Array, offset: number): number {
