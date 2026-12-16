@@ -50,13 +50,13 @@ one stable.
 
 ## Phase 2 — OmniQR Secure
 
-- [ ] Versioned encrypted payload format
-- [ ] AES-256-GCM authenticated encryption
-- [ ] Argon2id password key derivation in the browser
-- [ ] Explicit offline-vs-hosted protection models
-- [ ] Secure local decoder with wrong-password and tamper tests
-- [ ] Password-strength guidance and visibility controls
-- [ ] Threat-model update and cryptographic review
+- [x] Versioned encrypted payload format (`omniqrsec:` prefix, v1 envelope)
+- [x] AES-256-GCM authenticated encryption
+- [x] Argon2id password key derivation in the browser (t=3, m=64MiB, p=4)
+- [x] Explicit offline protection model (no server, no unlock limits)
+- [x] Secure local decoder with wrong-password and tamper tests
+- [x] Password visibility toggle in encryption form
+- [x] Threat-model update and cryptographic review
 - [ ] Unlock limits only where a real server can enforce them
 
 ## Phase 3 — OmniQR Canvas

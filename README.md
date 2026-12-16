@@ -11,7 +11,7 @@ available.
 
 ## Current status
 
-**Phase 1A, 1B, and 1C are complete. Phase 2 (OmniQR Secure) is next.**
+**Phase 1A, 1B, 1C, and 2 are complete. Phase 3 (OmniQR Canvas) is next.**
 
 - Enter text or a URL and get a live, standards-compliant QR code.
 - Build Wi-Fi, contact, email, SMS, phone, location, and calendar payloads through validated forms.
@@ -21,6 +21,8 @@ available.
 - Browse, search, filter, tag, and bulk-manage a local history of generated and scanned codes.
 - Configure defaults for theme, error correction, export size/format, and history retention.
 - Import/export settings and history as JSON.
+- **Create password-protected encrypted QR codes using AES-256-GCM and Argon2id key derivation.**
+- **Decrypt encrypted payloads locally with wrong-password detection and tamper evidence.**
 - Inspect the exact encoded payload before exporting.
 - Choose error correction from L, M, Q, or H.
 - Download a PNG at 512, 1024, or 2048 px.
@@ -32,7 +34,7 @@ available.
 
 ### Not implemented yet
 
-PDF export, passwords/encryption, artistic codes, image encoding, colour codes, animated transfer,
+PDF export, artistic codes, image encoding, colour codes, animated transfer,
 and large-file transfer are **not** available. They are planned and documented in
 [ROADMAP.md](ROADMAP.md), not mocked in the interface.
 
@@ -61,7 +63,7 @@ npm run check
 ```
 
 This runs formatting checks, ESLint, TypeScript checks, unit and integration tests, and a
-production build. The current suite is 91 automated tests: 70 in the core package and 21 in the web
+production build. The current suite is 104 automated tests: 83 in the core package and 21 in the web
 application. Exported PNGs for both a plain link and a Wi-Fi preset were additionally decoded with
 OpenCV's independent QR detector in a real browser session; these are one-off manual checks, not yet
 CI tests. Individual commands:

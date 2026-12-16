@@ -11,9 +11,29 @@ package release.
 ### Planned
 
 - PDF export.
-- Authenticated encryption for OmniQR Secure.
 - Artistic, image-based, colour, and multi-frame encodings.
 - CLI and SDK packages.
+
+## [0.5.0] — 2026-12-16
+
+### Added
+
+- OmniQR Secure: password-protected encrypted QR codes with AES-256-GCM authenticated encryption.
+- Argon2id password-based key derivation (t=3, m=64MiB, p=4) in the browser.
+- Versioned encrypted payload format (`omniqrsec:` prefix, v1 envelope) with random salt and nonce.
+- Secure content mode in the generator with password entry, confirmation, and visibility toggle.
+- Encrypted payload indicator and safe decoder integration in the scan view.
+- Core encryption primitives (`encryptString`, `decryptString`, `encryptPayload`, `decryptPayload`) with comprehensive tests.
+- Wrong-password and tamper detection (authentication tag verification fails closed).
+- Password visibility toggle in the encryption form.
+
+### Security
+
+- All encryption/decryption happens locally in the browser; no password or plaintext leaves the device.
+- Wrong-password attempts fail closed with no information leakage.
+- Tampered ciphertext is detected via AES-GCM authentication tag verification.
+- Argon2id parameters use memory-hard settings (64 MiB) to resist brute-force attacks.
+- Encrypted payloads are clearly marked and never mistaken for plain QR content.
 
 ## [0.4.0] — 2026-12-16
 

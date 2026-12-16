@@ -4,10 +4,11 @@
 
 | Version | Status                                       |
 | ------- | -------------------------------------------- |
-| 0.4.x   | Initial development; security fixes accepted |
-| 0.3.x   | Superseded; upgrade to 0.4.x                 |
-| 0.2.x   | Superseded; upgrade to 0.4.x                 |
-| 0.1.x   | Superseded; upgrade to 0.4.x                 |
+| 0.5.x   | Initial development; security fixes accepted |
+| 0.4.x   | Superseded; upgrade to 0.5.x                 |
+| 0.3.x   | Superseded; upgrade to 0.5.x                 |
+| 0.2.x   | Superseded; upgrade to 0.5.x                 |
+| 0.1.x   | Superseded; upgrade to 0.5.x                 |
 
 No version has received an independent security audit. Do not describe OmniQR as audited.
 
@@ -37,23 +38,28 @@ Current security-relevant areas include:
 - Scan image/frame scaling and canvas reuse; camera permission handling; clipboard image reading.
 - Local history storage (IndexedDB) and settings persistence.
 - Settings import/export validation.
+- AES-256-GCM authenticated encryption with Argon2id key derivation (OmniQR Secure).
+- Encrypted payload format validation, wrong-password detection, tamper evidence.
 - Dependency integrity.
 - Browser-only data handling and absence of accidental uploads.
-- Future encrypted payloads, password handling, archives, and network transfer.
+- Future archives and network transfer.
 
 Classic QR codes are not encrypted. Anyone who can see the code can read its content. Structured
 presets such as Wi-Fi and vCard are also plain text: a Wi-Fi password or contact details encoded in
-a code are readable by anyone who scans it. The interface states this directly. A password prompt in
-a future UI is not protection unless authenticated encryption is actually implemented.
+a code are readable by anyone who scans it. The interface states this directly.
 
-Offline encrypted payloads cannot enforce server-side password-attempt limits. Strong passwords and
-a reviewed password-based key derivation function will be required. No such feature exists yet.
+OmniQR Secure provides authenticated encryption for offline payloads using AES-256-GCM with
+Argon2id key derivation (t=3, m=64MiB, p=4). Offline encrypted payloads cannot enforce
+server-side password-attempt limits; strong passwords are required. The interface enforces
+password confirmation and provides a visibility toggle. Wrong-password attempts fail closed
+with no information leakage; tampered ciphertext is detected via AES-GCM authentication tag.
 
 ## Current privacy properties
 
 - The application does not send entered content to a server.
 - Scanning (uploaded images, clipboard, camera) happens entirely in the browser tab; no image,
   frame, or decoded payload leaves the device.
+- Encrypted payloads are generated and decrypted locally; no password or plaintext leaves the device.
 - History and settings are stored locally in IndexedDB; no data leaves the browser.
 - No analytics or account system is included.
 - Export metadata is deliberately free of the encoded payload.
