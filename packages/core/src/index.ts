@@ -6,6 +6,24 @@ export {
 } from './classic';
 export { OmniQrError, type OmniQrErrorCode } from './errors';
 export {
+  buildContactPayload,
+  buildEmailPayload,
+  buildEventPayload,
+  buildGeoPayload,
+  buildPhonePayload,
+  buildSmsPayload,
+  buildWifiPayload,
+  WIFI_SECURITY_TYPES,
+  type ContactPayloadInput,
+  type EmailPayloadInput,
+  type EventPayloadInput,
+  type GeoPayloadInput,
+  type PhonePayloadInput,
+  type SmsPayloadInput,
+  type WifiPayloadInput,
+  type WifiSecurity,
+} from './payloads';
+export {
   buildQrPath,
   createQrLayout,
   DEFAULT_QUIET_ZONE_MODULES,

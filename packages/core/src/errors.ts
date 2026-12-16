@@ -1,4 +1,5 @@
-export type OmniQrErrorCode = 'EMPTY_INPUT' | 'TOO_LONG' | 'ENCODING_FAILED' | 'INVALID_OPTIONS';
+export type OmniQrErrorCode =
+  'EMPTY_INPUT' | 'TOO_LONG' | 'ENCODING_FAILED' | 'INVALID_OPTIONS' | 'INVALID_FIELD';
 
 /**
  * Error raised by OmniQR core primitives. Messages are safe to show to users and
