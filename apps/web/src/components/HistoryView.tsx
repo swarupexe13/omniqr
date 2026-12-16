@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   bulkAddTags,
@@ -94,7 +94,7 @@ export function HistoryView({ onClose, onUseEntry }: HistoryViewProps) {
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  async function loadEntries(): Promise<void> {
+  const loadEntries = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
       const [sortField, sortOrder] = sortBy.split('-') as [
@@ -121,12 +121,13 @@ export function HistoryView({ onClose, onUseEntry }: HistoryViewProps) {
     } finally {
       setLoading(false);
     }
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pageSize is fixed for the lifetime of the view
+  }, [query, selectedModes, selectedTags, favouriteOnly, selectedSource, sortBy, page]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load
-    loadEntries();
-  }, [query, selectedModes, selectedTags, favouriteOnly, selectedSource, sortBy, page]);
+    void loadEntries();
+  }, [loadEntries]);
 
   async function handleSearchChange(value: string): Promise<void> {
     setQuery(value);
