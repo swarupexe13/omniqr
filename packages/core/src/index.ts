@@ -4,6 +4,7 @@ export {
   utf8ByteLength,
   type ClassicQrOptions,
 } from './classic';
+export { decodeClassicQr, type DecodedQr } from './decode';
 export { OmniQrError, type OmniQrErrorCode } from './errors';
 export {
   buildContactPayload,
