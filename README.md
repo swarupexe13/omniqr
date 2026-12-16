@@ -140,6 +140,8 @@ See [SECURITY.md](SECURITY.md) and the [initial threat model](docs/security/thre
 - [Classic QR mode specification](docs/specifications/classic-qr-mode.md)
 - [Structured preset payload notes](docs/specifications/structured-presets.md)
 - [QR scanning specification](docs/specifications/scanning.md)
+- [Multi-frame protocol (`OMQM` v1)](docs/specifications/multi-frame-protocol.md)
+- [Binary transfer protocol (`OMQB` v1)](docs/specifications/binary-transfer-protocol.md)
 - [Threat model](docs/security/threat-model.md)
 - [Architectural decisions](docs/decisions/)
 - [Research log](docs/research/phase-0-initial-research.md)

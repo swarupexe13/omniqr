@@ -8,6 +8,12 @@ package release.
 
 ## [Unreleased]
 
+### Added
+
+- Versioned protocol specifications written from the implementation: multi-frame `OMQM` v1 and
+  binary `OMQB` v1 (`docs/specifications/`), including validation rules, capacity bounds, and
+  known limits.
+
 ### Planned
 
 - CLI commands beyond encode/decode (payload presets, multi-frame, batch mode).

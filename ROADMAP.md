@@ -104,7 +104,8 @@ It will not be labelled production-ready without reproducible evidence.
 ## Phase 7 — Ecosystem
 
 - [x] CLI (v1: `encode` to SVG/PNG and `decode` from PNG, fully local; further commands planned)
-- [ ] Developer API and versioned protocol docs
+- [x] Versioned protocol docs (multi-frame `OMQM` v1 and binary `OMQB` v1 specifications)
+- [ ] Developer API docs and published package interfaces
 - [ ] TypeScript SDK and WebAssembly package
 - [ ] PWA/offline installation
 - [ ] Self-hosted deployment and Docker image
