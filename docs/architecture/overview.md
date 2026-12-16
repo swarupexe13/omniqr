@@ -2,12 +2,14 @@
 
 ## Context
 
-Phase 1A and the structured-preset part of Phase 1B form a static, local-first web application. It
-creates standard QR codes from text, links, or structured preset forms, renders a preview, and
-exports PNG or SVG. It has no server, database, account system, analytics, or network API.
+Phase 1A and the structured-preset and scanning parts of Phase 1B form a static, local-first web
+application. It creates standard QR codes from text, links, or structured preset forms, and it
+scans standard QR codes from uploaded images, the clipboard, or a live camera. It renders previews,
+exports PNG or SVG, and presents decoded content safely. It has no server, database, account system,
+analytics, or network API.
 
-The architecture intentionally leaves room for later scanning, encryption, image encoding, and
-transfer features without pretending those components exist today.
+The architecture intentionally leaves room for later encryption, image encoding, and transfer
+features without pretending those components exist today.
 
 ## Current structure
 
@@ -17,6 +19,7 @@ transfer features without pretending those components exist today.
 │ React 19 · TypeScript · Vite · Tailwind CSS                 │
 │                                                              │
 │  input / validation ──► live preview ──► PNG or SVG export  │
+│  uploaded image / clipboard / camera ──► decode ──► payload  │
 │                              │                               │
 │                              ▼                               │
 │                    @omniqr/core API                         │
@@ -27,10 +30,12 @@ transfer features without pretending those components exist today.
 │ framework-independent TypeScript                            │
 │                                                              │
 │  createClassicQr() → matrix                                 │
+│  decodeClassicQr() → text                                   │
 │  createQrLayout() / buildQrPath() / renderQrSvg()           │
 │  rasterizeQr() → RGBA buffer                                │
 │                                                              │
 │  qrcode (MIT) supplies the standards-compliant QR encoder.  │
+│  jsQR (Apache-2.0) supplies the independent QR decoder.     │
 └──────────────────────────────────────────────────────────────┘
 
 Browser-only at runtime. No application backend.
@@ -38,8 +43,9 @@ Browser-only at runtime. No application backend.
 
 ### Frontend boundary
 
-`apps/web` owns interaction state, accessibility, previews, downloads, and user-facing limitations.
-It does not implement QR error correction, masking, or bitstream layout.
+`apps/web` owns interaction state, accessibility, previews, downloads, scan adapters, and
+user-facing limitations. It does not implement QR error correction, masking, bitstream layout, or
+the decode algorithm.
 
 ### Core boundary
 
@@ -51,17 +57,20 @@ It does not implement QR error correction, masking, or bitstream layout.
 - Matrix generation via `qrcode`.
 - SVG generation with escaped text and colour validation.
 - Exact-size raster generation.
+- Standard QR decoding via `jsQR` on RGBA pixels.
 
-The core has no React import and no DOM requirement for generation, SVG, or raster output. Browser
-canvas/Blob APIs remain in the web application.
+The core has no React import and no DOM requirement for generation, SVG, raster, or decode output.
+Browser canvas/Blob APIs and clipboard/media devices remain in the web application.
 
 ### Dependency boundary
 
-The QR algorithm is not reimplemented. `qrcode` is a mature MIT-licensed encoder. Tests use `jsQR`
-(Apache-2.0), an independent decoder, to check that generated images decode to the original payload.
+The QR algorithm is not reimplemented. `qrcode` is a mature MIT-licensed encoder. `jsQR` is an
+independent Apache-2.0 decoder used for both production decoding and automated round-trip tests.
 See [ADR 0002](../decisions/0002-classic-qr-stack.md).
 
 ## Data flow
+
+### Generation (unchanged)
 
 1. The user types or pastes content, or fills a structured preset form.
 2. The web app builds the exact payload string (preset builders live in the core) and sends it to
@@ -71,6 +80,19 @@ See [ADR 0002](../decisions/0002-classic-qr-stack.md).
 5. On an explicit download action, the core produces either a standalone SVG or an RGBA raster that
    the browser encodes as PNG.
 6. No content is persisted or transmitted in this phase.
+
+### Scanning (new)
+
+1. The user opens the scan modal and chooses an input source: uploaded image, clipboard, or live
+   camera.
+2. The web app reads the image or video frame into an off-screen canvas, scaling to a maximum
+   dimension (1600 px for images, 1280 px for camera).
+3. The canvas pixels are passed to `decodeClassicQr()` in the core, which runs `jsQR` with
+   inversion attempts.
+4. If a payload is found, it is returned verbatim. The web app labels it with a schema hint
+   (link, Wi-Fi, contact, event, email, SMS, phone, location, or text) and shows the raw text.
+5. The user may copy the raw text or choose “Use this code” to pass it to the generator view.
+6. No image, frame, or decoded payload leaves the browser tab.
 
 ## Key constraints
 

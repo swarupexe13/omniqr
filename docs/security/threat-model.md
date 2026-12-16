@@ -6,13 +6,16 @@ security audit.
 ## Scope
 
 This revision covers the Phase 1A/1B static web application and its dependencies: text and link
-input, structured presets, Classic QR generation, preview, and PNG/SVG export. Later features are
-listed as forward-looking assets and threats so the architecture does not ignore them.
+input, structured presets, QR scanning (uploaded images, clipboard, live camera), Classic QR
+generation, preview, and PNG/SVG export. Later features are listed as forward-looking assets and
+threats so the architecture does not ignore them.
 
 ## Assets
 
 - Content the user enters (which may be private, though Classic QR is not confidential).
 - Wi-Fi credentials and contact details entered into structured presets.
+- Images uploaded or pasted for scanning (which may contain private QR codes).
+- Live camera frames (which may show private surroundings or codes).
 - Exported QR images and files, which may be printed or distributed.
 - The user's browser, local data, and device resources.
 - Future: encryption passwords, keys, decrypted files, signed payloads, hosted access tokens,
@@ -22,34 +25,41 @@ listed as forward-looking assets and threats so the architecture does not ignore
 ## Trust boundaries
 
 1. **User input → browser DOM.** All input is untrusted, including pasted Unicode, extremely long
-   strings, and clipboard content.
+   strings, clipboard content, and image files.
 2. **Core rendering → exported SVG.** Text and colour values cross into markup.
 3. **Generated file → recipient/scanner.** The exported file is untrusted input to other software.
 4. **Application → dependencies.** npm packages execute with build/runtime privileges.
-5. **Future scanner output → user actions.** Decoded URLs and files must never cause automatic
-   actions.
-6. **Future server/network → local data.** Uploads and transfer invitations require explicit
+5. **Scanner input → decoder.** Image files, clipboard blobs, and camera frames are untrusted
+   external input passed to `jsQR`.
+6. **Scanner output → user actions.** Decoded URLs and files must never cause automatic actions.
+7. **Future server/network → local data.** Uploads and transfer invitations require explicit
    consent and authentication.
 
 ## Current threats and controls
 
-| Threat                                        | Current relevance    | Controls                                                                                                                      |
-| --------------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Oversized input causing CPU/memory exhaustion | Present              | QR encoder fails early when capacity is exceeded; no truncation; future file paths need explicit limits                       |
-| Malicious markup in SVG metadata              | Present              | Metadata is fixed/generic; title/description XML-escaped; colours restricted to validated hex values; payload is not embedded |
-| XSS through rendered content                  | Low in current UI    | React escapes text; no `dangerouslySetInnerHTML`; no decoded HTML rendering                                                   |
-| Accidental upload of content                  | Present              | No network calls, accounts, analytics, or server; documented privacy property                                                 |
-| Supply-chain compromise                       | Present              | Small dependency set, lockfile, license review, CI; no integrity attestations yet                                             |
-| Dependency vulnerability                      | Present              | `npm audit --omit=dev` in CI; periodic review; no audit claim                                                                 |
-| Phishing/malware encoded by a user            | Present              | App creates user-requested codes only; it must not endorse destinations; future scanner must show destination before opening  |
-| Download filename/format confusion            | Low                  | Fixed `.png`/`.svg` filenames and MIME types; no arbitrary filename from payload                                              |
-| Sensitive data left in browser storage        | Not applicable today | No history or local persistence; future history will avoid plaintext by default                                               |
-| Sensitive structured fields exposed           | Present              | Explicit Wi-Fi/contact warnings; exact payload inspector; no confidentiality claim; no persistence or transmission            |
-| Injection via structured field values         | Present              | Wi-Fi/vCard/iCalendar escaping, percent-encoded mailto parameters, React text rendering, tested exact outputs                 |
-| Invalid structured data producing a code      | Present              | Required-field checks; builders fail closed with user-safe messages; no partial payload is encoded                            |
-| User misinterprets Classic QR as encrypted    | Present              | Explicit "Classic QR is not encrypted" position; no password UI exists                                                        |
-| Secret leakage in repository                  | Present              | `.env` ignored; no secrets in source or CI; security policy instructs private reporting                                       |
-| Auto-execution of decoded content             | Not yet implemented  | Scanner, when added, must require explicit confirmation and never execute files                                               |
+| Threat                                        | Current relevance    | Controls                                                                                                                           |
+| --------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Oversized input causing CPU/memory exhaustion | Present              | QR encoder fails early when capacity is exceeded; no truncation; scan images scaled to max 1600/1280 px; file size capped at 20 MB |
+| Malicious markup in SVG metadata              | Present              | Metadata is fixed/generic; title/description XML-escaped; colours restricted to validated hex values; payload is not embedded      |
+| XSS through rendered content                  | Low in current UI    | React escapes text; no `dangerouslySetInnerHTML`; no decoded HTML rendering                                                        |
+| Accidental upload of content                  | Present              | No network calls, accounts, analytics, or server; documented privacy property; scanner never uploads                               |
+| Supply-chain compromise                       | Present              | Small dependency set, lockfile, license review, CI; no integrity attestations yet                                                  |
+| Dependency vulnerability                      | Present              | `npm audit --omit=dev` in CI; periodic review; no audit claim                                                                      |
+| Phishing/malware encoded by a user            | Present              | App creates user-requested codes only; it must not endorse destinations; scanner shows destination before use                      |
+| Download filename/format confusion            | Low                  | Fixed `.png`/`.svg` filenames and MIME types; no arbitrary filename from payload                                                   |
+| Sensitive data left in browser storage        | Not applicable today | No history or local persistence; future history will avoid plaintext by default                                                    |
+| Sensitive structured fields exposed           | Present              | Explicit Wi-Fi/contact warnings; exact payload inspector; no confidentiality claim; no persistence or transmission                 |
+| Injection via structured field values         | Present              | Wi-Fi/vCard/iCalendar escaping, percent-encoded mailto parameters, React text rendering, tested exact outputs                      |
+| Invalid structured data producing a code      | Present              | Required-field checks; builders fail closed with user-safe messages; no partial payload is encoded                                 |
+| User misinterprets Classic QR as encrypted    | Present              | Explicit "Classic QR is not encrypted" position; no password UI exists                                                             |
+| Secret leakage in repository                  | Present              | `.env` ignored; no secrets in source or CI; security policy instructs private reporting                                            |
+| Auto-execution of decoded content             | Not yet implemented  | Scanner, when added, must require explicit confirmation and never execute files                                                    |
+| Camera/microphone access without consent      | Present              | Camera only started on explicit tab selection; permission requested by browser; fallback to image upload always available          |
+| Malformed image causing decoder crash         | Present              | `jsQR` is memory-safe; canvas dimensions bounded; input validation rejects unsupported files                                       |
+| Clipboard content leakage                     | Present              | Clipboard read only on explicit user action; no background polling; images never leave tab                                         |
+| Malicious QR payload (phishing URL, etc.)     | Present              | Scanner shows raw text and schema label; user must explicitly choose "Use this code"; no auto-open                                 |
+| Resource exhaustion from repeated scans       | Present              | Scan loop stops on first decode; camera stream released on tab switch; canvas reused per frame                                     |
+| Information leakage via camera frames         | Present              | Frames processed in-memory only; never stored or transmitted; camera indicator shows active use                                    |
 
 ## Out-of-scope or accepted risks today
 
