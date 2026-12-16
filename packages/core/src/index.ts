@@ -5,6 +5,24 @@ export {
   type ClassicQrOptions,
 } from './classic';
 export { decodeClassicQr, type DecodedQr } from './decode';
+export {
+  encryptString,
+  decryptString,
+  encryptPayload,
+  decryptPayload,
+  parseEnvelope,
+  isEncryptedPayload,
+  deriveKey,
+  setArgon2ParamsForTest,
+  getArgon2Params,
+  ENCRYPTED_MAGIC,
+  ENVELOPE_VERSION,
+  ARGON2_PARAMS_PROD,
+  ARGON2_PARAMS_TEST,
+  type EncryptedEnvelope,
+  type EncryptOptions,
+  type DecryptOptions,
+} from './secure';
 export { OmniQrError, type OmniQrErrorCode } from './errors';
 export {
   buildContactPayload,
