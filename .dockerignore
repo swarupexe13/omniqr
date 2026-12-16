@@ -4,6 +4,8 @@
 !package-lock.json
 !apps/web/**
 !packages/core/**
+!packages/cli/package.json
+!docker/nginx.conf
 **/node_modules
 **/dist
 **/coverage
