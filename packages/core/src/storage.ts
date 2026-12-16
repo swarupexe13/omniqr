@@ -479,9 +479,10 @@ export async function importHistory(json: string): Promise<ImportResult> {
   return { imported, skipped, errors };
 }
 
-function isValidHistoryEntry(
-  entry: unknown,
-): entry is Omit<HistoryEntry, 'id' | 'createdAt' | 'updatedAt'> & {
+function isValidHistoryEntry(entry: unknown): entry is Omit<
+  HistoryEntry,
+  'id' | 'createdAt' | 'updatedAt'
+> & {
   id: string;
   createdAt: number;
   updatedAt: number;

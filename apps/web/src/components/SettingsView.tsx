@@ -75,7 +75,9 @@ function settingsToMutable(settings: AppSettings): MutableSettings {
 }
 
 export function SettingsView({ onClose }: SettingsViewProps) {
-  const [settings, setSettings] = useState<MutableSettings>(() => settingsToMutable(DEFAULT_SETTINGS));
+  const [settings, setSettings] = useState<MutableSettings>(() =>
+    settingsToMutable(DEFAULT_SETTINGS),
+  );
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState(false);
   const [exportJson, setExportJson] = useState('');
@@ -89,7 +91,10 @@ export function SettingsView({ onClose }: SettingsViewProps) {
     load();
   }, []);
 
-  async function handleChange<K extends keyof AppSettings>(key: K, value: AppSettings[K]): Promise<void> {
+  async function handleChange<K extends keyof AppSettings>(
+    key: K,
+    value: AppSettings[K],
+  ): Promise<void> {
     const next = { ...settings, [key]: value };
     setSettings(next);
     await saveSettings(next);
@@ -150,8 +155,22 @@ export function SettingsView({ onClose }: SettingsViewProps) {
       <div className="flex flex-col h-full max-h-[85vh] w-full max-w-[480px] mx-auto">
         <header className="flex items-center justify-between gap-4 border-b border-line p-4">
           <h2 className="font-display text-xl font-medium">Settings</h2>
-          <button type="button" onClick={onClose} className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field" aria-label="Close settings">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field"
+            aria-label="Close settings"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              className="size-5"
+            >
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
           </button>
         </header>
         <div className="flex-1 flex items-center justify-center text-ink-muted">Loading…</div>
@@ -164,21 +183,46 @@ export function SettingsView({ onClose }: SettingsViewProps) {
       <header className="flex items-center justify-between gap-4 border-b border-line p-4">
         <h2 className="font-display text-xl font-medium">Settings</h2>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={handleExport} className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field" aria-label="Export settings">
+          <button
+            type="button"
+            onClick={handleExport}
+            className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field"
+            aria-label="Export settings"
+          >
             <DownloadIcon className="size-4" />
           </button>
-          <label className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field cursor-pointer" aria-label="Import settings">
+          <label
+            className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field cursor-pointer"
+            aria-label="Import settings"
+          >
             <UploadIcon className="size-4" />
             <input type="file" accept=".json" onChange={handleImport} className="sr-only" />
           </label>
-          <button type="button" onClick={onClose} className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field" aria-label="Close settings">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field"
+            aria-label="Close settings"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              className="size-5"
+            >
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
           </button>
         </div>
       </header>
 
       {saved && (
-        <div className="mx-4 mt-3 flex items-center gap-2 px-3 py-2 text-[11px] text-clay bg-[color-mix(in_oklab,var(--clay)_8%,var(--field))] border border-clay/40 rounded-[6px]" role="status">
+        <div
+          className="mx-4 mt-3 flex items-center gap-2 px-3 py-2 text-[11px] text-clay bg-[color-mix(in_oklab,var(--clay)_8%,var(--field))] border border-clay/40 rounded-[6px]"
+          role="status"
+        >
           <CheckIcon className="size-3.5 shrink-0" />
           Saved
         </div>
@@ -186,10 +230,17 @@ export function SettingsView({ onClose }: SettingsViewProps) {
 
       <main className="flex-1 overflow-auto p-4 space-y-6">
         <section aria-labelledby="appearance-heading">
-          <h3 id="appearance-heading" className="font-mono text-[10.5px] uppercase text-ink-muted mb-3">Appearance</h3>
+          <h3
+            id="appearance-heading"
+            className="font-mono text-[10.5px] uppercase text-ink-muted mb-3"
+          >
+            Appearance
+          </h3>
           <div className="space-y-3">
             <div>
-              <label htmlFor="theme" className="block text-[12px] text-ink-muted mb-1">Theme</label>
+              <label htmlFor="theme" className="block text-[12px] text-ink-muted mb-1">
+                Theme
+              </label>
               <select
                 id="theme"
                 value={settings.theme}
@@ -197,7 +248,9 @@ export function SettingsView({ onClose }: SettingsViewProps) {
                 className="w-full h-9 border border-line bg-field text-ink px-3 outline-none focus:border-clay"
               >
                 {THEME_OPTIONS.map(({ value, label }) => (
-                  <option key={value} value={value}>{label}</option>
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
                 ))}
               </select>
             </div>
@@ -205,49 +258,83 @@ export function SettingsView({ onClose }: SettingsViewProps) {
         </section>
 
         <section aria-labelledby="generation-heading">
-          <h3 id="generation-heading" className="font-mono text-[10.5px] uppercase text-ink-muted mb-3">Default generation</h3>
+          <h3
+            id="generation-heading"
+            className="font-mono text-[10.5px] uppercase text-ink-muted mb-3"
+          >
+            Default generation
+          </h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="default-ec" className="block text-[12px] text-ink-muted mb-1">Error correction</label>
+              <label htmlFor="default-ec" className="block text-[12px] text-ink-muted mb-1">
+                Error correction
+              </label>
               <select
                 id="default-ec"
                 value={settings.defaultErrorCorrection}
-                onChange={(e) => handleChange('defaultErrorCorrection', e.target.value as AppSettings['defaultErrorCorrection'])}
+                onChange={(e) =>
+                  handleChange(
+                    'defaultErrorCorrection',
+                    e.target.value as AppSettings['defaultErrorCorrection'],
+                  )
+                }
                 className="w-full h-9 border border-line bg-field text-ink px-3 outline-none focus:border-clay"
               >
                 {EC_OPTIONS.map(({ value, label }) => (
-                  <option key={value} value={value}>{label}</option>
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
                 ))}
               </select>
             </div>
             <div>
-              <label htmlFor="default-size" className="block text-[12px] text-ink-muted mb-1">Export size</label>
+              <label htmlFor="default-size" className="block text-[12px] text-ink-muted mb-1">
+                Export size
+              </label>
               <select
                 id="default-size"
                 value={settings.defaultExportSize}
-                onChange={(e) => handleChange('defaultExportSize', Number(e.target.value) as AppSettings['defaultExportSize'])}
+                onChange={(e) =>
+                  handleChange(
+                    'defaultExportSize',
+                    Number(e.target.value) as AppSettings['defaultExportSize'],
+                  )
+                }
                 className="w-full h-9 border border-line bg-field text-ink px-3 outline-none focus:border-clay"
               >
                 {SIZE_OPTIONS.map(({ value, label }) => (
-                  <option key={value} value={value}>{label}</option>
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
                 ))}
               </select>
             </div>
             <div>
-              <label htmlFor="default-format" className="block text-[12px] text-ink-muted mb-1">Export format</label>
+              <label htmlFor="default-format" className="block text-[12px] text-ink-muted mb-1">
+                Export format
+              </label>
               <select
                 id="default-format"
                 value={settings.defaultExportFormat}
-                onChange={(e) => handleChange('defaultExportFormat', e.target.value as AppSettings['defaultExportFormat'])}
+                onChange={(e) =>
+                  handleChange(
+                    'defaultExportFormat',
+                    e.target.value as AppSettings['defaultExportFormat'],
+                  )
+                }
                 className="w-full h-9 border border-line bg-field text-ink px-3 outline-none focus:border-clay"
               >
                 {FORMAT_OPTIONS.map(({ value, label }) => (
-                  <option key={value} value={value}>{label}</option>
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-[12px] text-ink-muted mb-1">Show payload inspector</label>
+              <label className="block text-[12px] text-ink-muted mb-1">
+                Show payload inspector
+              </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -274,42 +361,65 @@ export function SettingsView({ onClose }: SettingsViewProps) {
         </section>
 
         <section aria-labelledby="retention-heading">
-          <h3 id="retention-heading" className="font-mono text-[10.5px] uppercase text-ink-muted mb-3">History retention</h3>
+          <h3
+            id="retention-heading"
+            className="font-mono text-[10.5px] uppercase text-ink-muted mb-3"
+          >
+            History retention
+          </h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="retention-days" className="block text-[12px] text-ink-muted mb-1">Auto-delete after</label>
+              <label htmlFor="retention-days" className="block text-[12px] text-ink-muted mb-1">
+                Auto-delete after
+              </label>
               <select
                 id="retention-days"
                 value={settings.historyRetentionDays ?? ''}
-                onChange={(e) => handleChange('historyRetentionDays', e.target.value ? Number(e.target.value) : null)}
+                onChange={(e) =>
+                  handleChange(
+                    'historyRetentionDays',
+                    e.target.value ? Number(e.target.value) : null,
+                  )
+                }
                 className="w-full h-9 border border-line bg-field text-ink px-3 outline-none focus:border-clay"
               >
                 {RETENTION_OPTIONS.map(({ value, label }) => (
-                  <option key={String(value)} value={value ?? ''}>{label}</option>
+                  <option key={String(value)} value={value ?? ''}>
+                    {label}
+                  </option>
                 ))}
               </select>
             </div>
             <div>
-              <label htmlFor="max-entries" className="block text-[12px] text-ink-muted mb-1">Max entries</label>
+              <label htmlFor="max-entries" className="block text-[12px] text-ink-muted mb-1">
+                Max entries
+              </label>
               <select
                 id="max-entries"
                 value={settings.maxHistoryEntries ?? ''}
-                onChange={(e) => handleChange('maxHistoryEntries', e.target.value ? Number(e.target.value) : null)}
+                onChange={(e) =>
+                  handleChange('maxHistoryEntries', e.target.value ? Number(e.target.value) : null)
+                }
                 className="w-full h-9 border border-line bg-field text-ink px-3 outline-none focus:border-clay"
               >
                 {MAX_ENTRIES_OPTIONS.map(({ value, label }) => (
-                  <option key={String(value)} value={value ?? ''}>{label}</option>
+                  <option key={String(value)} value={value ?? ''}>
+                    {label}
+                  </option>
                 ))}
               </select>
             </div>
           </div>
           <p className="text-[11px] text-ink-muted">
-            Favourite entries are never auto-deleted. Run "Apply retention policy" in History to enforce now.
+            Favourite entries are never auto-deleted. Run "Apply retention policy" in History to
+            enforce now.
           </p>
         </section>
 
         <section aria-labelledby="danger-heading">
-          <h3 id="danger-heading" className="font-mono text-[10.5px] uppercase text-ink-muted mb-3">Danger zone</h3>
+          <h3 id="danger-heading" className="font-mono text-[10.5px] uppercase text-ink-muted mb-3">
+            Danger zone
+          </h3>
           <div className="border border-danger/30 bg-danger/5 rounded-[6px] p-3">
             <button
               type="button"
@@ -318,20 +428,36 @@ export function SettingsView({ onClose }: SettingsViewProps) {
             >
               Reset all settings to defaults
             </button>
-            <p className="mt-2 text-[11px] text-danger/80">This will restore all settings to their factory values. History is not affected.</p>
+            <p className="mt-2 text-[11px] text-danger/80">
+              This will restore all settings to their factory values. History is not affected.
+            </p>
           </div>
         </section>
 
         {exportJson && (
           <details className="border border-line bg-surface rounded-[6px] overflow-hidden">
-            <summary className="cursor-pointer p-3 font-mono text-[10px] uppercase text-ink-muted">Exported JSON ({exportJson.length} chars)</summary>
-            <pre className="mx-3 mb-3 max-h-40 overflow-auto text-[10px] text-ink-muted p-2 rounded-[4px] bg-field">{exportJson}</pre>
+            <summary className="cursor-pointer p-3 font-mono text-[10px] uppercase text-ink-muted">
+              Exported JSON ({exportJson.length} chars)
+            </summary>
+            <pre className="mx-3 mb-3 max-h-40 overflow-auto text-[10px] text-ink-muted p-2 rounded-[4px] bg-field">
+              {exportJson}
+            </pre>
             <div className="mx-3 mb-3 flex gap-2">
-              <button type="button" onClick={copyExport} className="flex-1 h-9 border border-line bg-surface text-ink hover:bg-field">
+              <button
+                type="button"
+                onClick={copyExport}
+                className="flex-1 h-9 border border-line bg-surface text-ink hover:bg-field"
+              >
                 <CopyIcon className="size-4" />
                 Copy
               </button>
-              <button type="button" onClick={() => setExportJson('')} className="h-9 px-3 border border-line bg-surface text-ink-muted hover:bg-field">Close</button>
+              <button
+                type="button"
+                onClick={() => setExportJson('')}
+                className="h-9 px-3 border border-line bg-surface text-ink-muted hover:bg-field"
+              >
+                Close
+              </button>
             </div>
           </details>
         )}

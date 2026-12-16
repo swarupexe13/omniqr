@@ -16,7 +16,16 @@ import {
   type ImportResult,
 } from '@omniqr/core';
 
-import { CopyIcon, DownloadIcon, FilterIcon, FolderIcon, MagnifyingGlassIcon, StarIcon, TagIcon, TrashIcon } from './icons';
+import {
+  CopyIcon,
+  DownloadIcon,
+  FilterIcon,
+  FolderIcon,
+  MagnifyingGlassIcon,
+  StarIcon,
+  TagIcon,
+  TrashIcon,
+} from './icons';
 
 interface HistoryViewProps {
   readonly onClose: () => void;
@@ -71,7 +80,9 @@ export function HistoryView({ onClose, onUseEntry }: HistoryViewProps) {
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [favouriteOnly, setFavouriteOnly] = useState(false);
   const [selectedSource, setSelectedSource] = useState<'generator' | 'scanner' | ''>('');
-  const [sortBy, setSortBy] = useState<'createdAt-desc' | 'createdAt-asc' | 'updatedAt-desc' | 'payload-asc'>('createdAt-desc');
+  const [sortBy, setSortBy] = useState<
+    'createdAt-desc' | 'createdAt-asc' | 'updatedAt-desc' | 'payload-asc'
+  >('createdAt-desc');
   const [page, setPage] = useState(0);
   const [pageSize] = useState(25);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -86,7 +97,10 @@ export function HistoryView({ onClose, onUseEntry }: HistoryViewProps) {
   async function loadEntries(): Promise<void> {
     setLoading(true);
     try {
-      const [sortField, sortOrder] = sortBy.split('-') as ['createdAt' | 'updatedAt' | 'payload', 'asc' | 'desc'];
+      const [sortField, sortOrder] = sortBy.split('-') as [
+        'createdAt' | 'updatedAt' | 'payload',
+        'asc' | 'desc',
+      ];
       const q: HistoryQuery = {
         query: query || undefined,
         modes: selectedModes.length > 0 ? selectedModes : undefined,
@@ -98,10 +112,7 @@ export function HistoryView({ onClose, onUseEntry }: HistoryViewProps) {
         limit: pageSize,
         offset: page * pageSize,
       };
-      const [data, total] = await Promise.all([
-        queryHistory(q),
-        countHistory(q),
-      ]);
+      const [data, total] = await Promise.all([queryHistory(q), countHistory(q)]);
       setEntries(data);
       setTotalCount(total);
       setSelectedIds([]);
@@ -123,12 +134,16 @@ export function HistoryView({ onClose, onUseEntry }: HistoryViewProps) {
   }
 
   async function handleModeToggle(mode: HistoryEntry['mode']): Promise<void> {
-    setSelectedModes((prev) => (prev.includes(mode) ? prev.filter((m) => m !== mode) : [...prev, mode]));
+    setSelectedModes((prev) =>
+      prev.includes(mode) ? prev.filter((m) => m !== mode) : [...prev, mode],
+    );
     setPage(0);
   }
 
   async function handleTagToggle(tag: string): Promise<void> {
-    setSelectedTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
+    setSelectedTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
+    );
     setPage(0);
   }
 
@@ -224,18 +239,36 @@ export function HistoryView({ onClose, onUseEntry }: HistoryViewProps) {
     return () => document.removeEventListener('click', handleClickOutside);
   }, [bulkActionMenu]);
 
-  const hasFilters = query || selectedModes.length > 0 || selectedTags.length > 0 || favouriteOnly || selectedSource;
+  const hasFilters =
+    query || selectedModes.length > 0 || selectedTags.length > 0 || favouriteOnly || selectedSource;
 
   return (
     <div className="flex flex-col h-full max-h-[85vh] w-full max-w-[720px] mx-auto">
       <header className="flex items-center justify-between gap-4 border-b border-line p-4">
         <h2 className="font-display text-xl font-medium">History</h2>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={handleExport} className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field" aria-label="Import/Export">
+          <button
+            type="button"
+            onClick={handleExport}
+            className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field"
+            aria-label="Import/Export"
+          >
             <FolderIcon className="size-4" />
           </button>
-          <button type="button" onClick={onClose} className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field" aria-label="Close history">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field"
+            aria-label="Close history"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              className="size-5"
+            >
               <path d="M18 6 6 18M6 6l12 12" />
             </svg>
           </button>
@@ -244,9 +277,14 @@ export function HistoryView({ onClose, onUseEntry }: HistoryViewProps) {
 
       <div className="border-b border-line p-4 flex flex-col gap-3">
         <div className="flex flex-col sm:flex-row gap-2">
-          <label htmlFor="history-search" className="sr-only">Search history</label>
+          <label htmlFor="history-search" className="sr-only">
+            Search history
+          </label>
           <div className="relative flex-1">
-            <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-ink-muted" aria-hidden="true" />
+            <MagnifyingGlassIcon
+              className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-ink-muted"
+              aria-hidden="true"
+            />
             <input
               ref={searchInputRef}
               id="history-search"
@@ -276,9 +314,11 @@ export function HistoryView({ onClose, onUseEntry }: HistoryViewProps) {
               onClick={() => handleModeToggle(value)}
               className={`
                 h-7 px-2 text-[11px] border rounded-[4px] transition-colors
-                ${selectedModes.includes(value)
-                  ? 'border-clay bg-field text-ink'
-                  : 'border-line bg-surface text-ink-muted hover:bg-field'}
+                ${
+                  selectedModes.includes(value)
+                    ? 'border-clay bg-field text-ink'
+                    : 'border-line bg-surface text-ink-muted hover:bg-field'
+                }
               `}
               aria-pressed={selectedModes.includes(value)}
             >
@@ -290,11 +330,26 @@ export function HistoryView({ onClose, onUseEntry }: HistoryViewProps) {
         {selectedTags.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {selectedTags.map((tag) => (
-              <span key={tag} className="inline-flex items-center gap-1 h-6 px-2 text-[10px] border border-clay/40 bg-[color-mix(in_oklab,var(--clay)_8%,var(--field))] text-clay rounded-[4px]">
+              <span
+                key={tag}
+                className="inline-flex items-center gap-1 h-6 px-2 text-[10px] border border-clay/40 bg-[color-mix(in_oklab,var(--clay)_8%,var(--field))] text-clay rounded-[4px]"
+              >
                 <TagIcon className="size-3" aria-hidden="true" />
                 {tag}
-                <button type="button" onClick={() => handleTagToggle(tag)} className="ml-1 hover:text-ink" aria-label={`Remove tag ${tag}`}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-3">
+                <button
+                  type="button"
+                  onClick={() => handleTagToggle(tag)}
+                  className="ml-1 hover:text-ink"
+                  aria-label={`Remove tag ${tag}`}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    className="size-3"
+                  >
                     <path d="M18 6 6 18M6 6l12 12" />
                   </svg>
                 </button>
@@ -317,12 +372,17 @@ export function HistoryView({ onClose, onUseEntry }: HistoryViewProps) {
             <span>Source:</span>
             <select
               value={selectedSource}
-              onChange={(e) => { setSelectedSource(e.target.value as 'generator' | 'scanner' | ''); setPage(0); }}
+              onChange={(e) => {
+                setSelectedSource(e.target.value as 'generator' | 'scanner' | '');
+                setPage(0);
+              }}
               className="h-7 px-2 border border-line bg-field text-ink text-[11px] outline-none focus:border-clay"
             >
               <option value="">All</option>
               {SOURCE_OPTIONS.map(({ value, label }) => (
-                <option key={value} value={value}>{label}</option>
+                <option key={value} value={value}>
+                  {label}
+                </option>
               ))}
             </select>
           </label>
@@ -330,11 +390,16 @@ export function HistoryView({ onClose, onUseEntry }: HistoryViewProps) {
             <span>Sort:</span>
             <select
               value={sortBy}
-              onChange={(e) => { setSortBy(e.target.value as typeof sortBy); setPage(0); }}
+              onChange={(e) => {
+                setSortBy(e.target.value as typeof sortBy);
+                setPage(0);
+              }}
               className="h-7 px-2 border border-line bg-field text-ink text-[11px] outline-none focus:border-clay"
             >
               {SORT_OPTIONS.map(({ value, label }) => (
-                <option key={value} value={value}>{label}</option>
+                <option key={value} value={value}>
+                  {label}
+                </option>
               ))}
             </select>
           </label>
@@ -371,17 +436,14 @@ export function HistoryView({ onClose, onUseEntry }: HistoryViewProps) {
         ) : (
           <>
             <div className="flex items-center justify-between px-4 py-2 border-b border-line/50 text-[11px] text-ink-muted">
-              <span>{totalCount} {totalCount === 1 ? 'entry' : 'entries'}</span>
-              {selectedIds.length > 0 && (
-                <span>{selectedIds.length} selected</span>
-              )}
+              <span>
+                {totalCount} {totalCount === 1 ? 'entry' : 'entries'}
+              </span>
+              {selectedIds.length > 0 && <span>{selectedIds.length} selected</span>}
             </div>
             <div className="divide-y divide-line/50">
               {entries.map((entry) => (
-                <div
-                  key={entry.id}
-                  className="p-3 hover:bg-surface/50 transition-colors"
-                >
+                <div key={entry.id} className="p-3 hover:bg-surface/50 transition-colors">
                   <div className="flex items-start gap-3">
                     <input
                       type="checkbox"
@@ -396,18 +458,36 @@ export function HistoryView({ onClose, onUseEntry }: HistoryViewProps) {
                       className="flex-1 min-w-0 text-left"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="font-medium text-ink truncate">{truncate(entry.payload, 80)}</span>
-                        {entry.favourite && <StarIcon className="size-3.5 text-clay shrink-0" aria-label="Favourite" />}
-                        {entry.source === 'scanner' && <MagnifyingGlassIcon className="size-3.5 text-sage shrink-0" aria-label="Scanned" />}
+                        <span className="font-medium text-ink truncate">
+                          {truncate(entry.payload, 80)}
+                        </span>
+                        {entry.favourite && (
+                          <StarIcon
+                            className="size-3.5 text-clay shrink-0"
+                            aria-label="Favourite"
+                          />
+                        )}
+                        {entry.source === 'scanner' && (
+                          <MagnifyingGlassIcon
+                            className="size-3.5 text-sage shrink-0"
+                            aria-label="Scanned"
+                          />
+                        )}
                       </div>
                       <div className="mt-1 flex flex-wrap gap-2 text-[10px] text-ink-muted">
                         <span className="font-mono">{formatDate(entry.createdAt)}</span>
-                        <span className="px-1.5 py-0.5 border border-line/50 rounded-[3px]">{entry.mode}</span>
-                        <span className="font-mono">{entry.errorCorrectionLevel} · {entry.exportSize}px · {entry.exportFormat.toUpperCase()}</span>
+                        <span className="px-1.5 py-0.5 border border-line/50 rounded-[3px]">
+                          {entry.mode}
+                        </span>
+                        <span className="font-mono">
+                          {entry.errorCorrectionLevel} · {entry.exportSize}px ·{' '}
+                          {entry.exportFormat.toUpperCase()}
+                        </span>
                         {entry.tags.length > 0 && (
                           <span className="flex items-center gap-1">
                             <TagIcon className="size-2.5" aria-hidden="true" />
-                            {entry.tags.slice(0, 3).join(', ')}{entry.tags.length > 3 ? '…' : ''}
+                            {entry.tags.slice(0, 3).join(', ')}
+                            {entry.tags.length > 3 ? '…' : ''}
                           </span>
                         )}
                       </div>
@@ -415,15 +495,25 @@ export function HistoryView({ onClose, onUseEntry }: HistoryViewProps) {
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
-                        onClick={(e) => { e.stopPropagation(); handleFavouriteToggle(entry); }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleFavouriteToggle(entry);
+                        }}
                         className="h-7 w-7 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field hover:text-clay"
-                        aria-label={entry.favourite ? 'Remove from favourites' : 'Add to favourites'}
+                        aria-label={
+                          entry.favourite ? 'Remove from favourites' : 'Add to favourites'
+                        }
                       >
-                        <StarIcon className={`size-4 ${entry.favourite ? 'fill-current text-clay' : ''}`} />
+                        <StarIcon
+                          className={`size-4 ${entry.favourite ? 'fill-current text-clay' : ''}`}
+                        />
                       </button>
                       <button
                         type="button"
-                        onClick={(e) => { e.stopPropagation(); handleDeleteEntry(entry.id); }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteEntry(entry.id);
+                        }}
                         className="h-7 w-7 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field hover:text-danger"
                         aria-label="Delete entry"
                       >
@@ -465,47 +555,119 @@ export function HistoryView({ onClose, onUseEntry }: HistoryViewProps) {
           className="fixed z-50 border border-line bg-field rounded-[6px] shadow-lg py-1"
           style={{ left: bulkActionMenu.x, top: bulkActionMenu.y }}
         >
-          <button type="button" onClick={handleBulkDelete} className="w-full px-3 py-1.5 text-left text-[12px] text-danger hover:bg-surface">Delete selected</button>
-          <button type="button" onClick={() => handleBulkFavourite(true)} className="w-full px-3 py-1.5 text-left text-[12px] text-ink hover:bg-surface">Mark as favourite</button>
-          <button type="button" onClick={() => handleBulkFavourite(false)} className="w-full px-3 py-1.5 text-left text-[12px] text-ink hover:bg-surface">Remove favourite</button>
-          <button type="button" onClick={handleBulkAddTag} className="w-full px-3 py-1.5 text-left text-[12px] text-ink hover:bg-surface">Add tag…</button>
-          <button type="button" onClick={handleBulkRemoveTag} className="w-full px-3 py-1.5 text-left text-[12px] text-ink hover:bg-surface">Remove tag…</button>
+          <button
+            type="button"
+            onClick={handleBulkDelete}
+            className="w-full px-3 py-1.5 text-left text-[12px] text-danger hover:bg-surface"
+          >
+            Delete selected
+          </button>
+          <button
+            type="button"
+            onClick={() => handleBulkFavourite(true)}
+            className="w-full px-3 py-1.5 text-left text-[12px] text-ink hover:bg-surface"
+          >
+            Mark as favourite
+          </button>
+          <button
+            type="button"
+            onClick={() => handleBulkFavourite(false)}
+            className="w-full px-3 py-1.5 text-left text-[12px] text-ink hover:bg-surface"
+          >
+            Remove favourite
+          </button>
+          <button
+            type="button"
+            onClick={handleBulkAddTag}
+            className="w-full px-3 py-1.5 text-left text-[12px] text-ink hover:bg-surface"
+          >
+            Add tag…
+          </button>
+          <button
+            type="button"
+            onClick={handleBulkRemoveTag}
+            className="w-full px-3 py-1.5 text-left text-[12px] text-ink hover:bg-surface"
+          >
+            Remove tag…
+          </button>
         </div>
       )}
 
       {showImportExport && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="import-export-title">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="import-export-title"
+        >
           <div className="w-full max-w-[480px] bg-field border border-line rounded-[8px] overflow-hidden">
             <header className="flex items-center justify-between gap-4 border-b border-line p-4">
-              <h3 id="import-export-title" className="font-display text-lg font-medium">Import / Export History</h3>
-              <button type="button" onClick={() => { setShowImportExport(false); setImportJson(''); setImportResult(null); setExportJson(''); }} className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field" aria-label="Close">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5"><path d="M18 6 6 18M6 6l12 12" /></svg>
+              <h3 id="import-export-title" className="font-display text-lg font-medium">
+                Import / Export History
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowImportExport(false);
+                  setImportJson('');
+                  setImportResult(null);
+                  setExportJson('');
+                }}
+                className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field"
+                aria-label="Close"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  className="size-5"
+                >
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
               </button>
             </header>
             <div className="p-4 space-y-4 max-h-[60vh] overflow-auto">
               <section>
                 <h4 className="font-medium text-ink mb-2">Export</h4>
-                <p className="text-[12px] text-ink-muted mb-2">Download or copy your complete history (including settings) as JSON.</p>
+                <p className="text-[12px] text-ink-muted mb-2">
+                  Download or copy your complete history (including settings) as JSON.
+                </p>
                 <div className="flex gap-2">
-                  <button type="button" onClick={downloadExport} className="flex-1 h-9 border border-line bg-surface text-ink hover:bg-field">
+                  <button
+                    type="button"
+                    onClick={downloadExport}
+                    className="flex-1 h-9 border border-line bg-surface text-ink hover:bg-field"
+                  >
                     <DownloadIcon className="size-4" />
                     Download JSON
                   </button>
-                  <button type="button" onClick={copyExport} className="flex-1 h-9 border border-line bg-surface text-ink hover:bg-field">
+                  <button
+                    type="button"
+                    onClick={copyExport}
+                    className="flex-1 h-9 border border-line bg-surface text-ink hover:bg-field"
+                  >
                     <CopyIcon className="size-4" />
                     Copy to clipboard
                   </button>
                 </div>
                 {exportJson && (
                   <details className="mt-2">
-                    <summary className="cursor-pointer font-mono text-[10px] text-ink-muted">Preview ({exportJson.length} chars)</summary>
-                    <pre className="mt-1 max-h-40 overflow-auto text-[10px] text-ink-muted bg-surface p-2 rounded-[4px]">{exportJson}</pre>
+                    <summary className="cursor-pointer font-mono text-[10px] text-ink-muted">
+                      Preview ({exportJson.length} chars)
+                    </summary>
+                    <pre className="mt-1 max-h-40 overflow-auto text-[10px] text-ink-muted bg-surface p-2 rounded-[4px]">
+                      {exportJson}
+                    </pre>
                   </details>
                 )}
               </section>
               <section>
                 <h4 className="font-medium text-ink mb-2">Import</h4>
-                <p className="text-[12px] text-ink-muted mb-2">Paste a previously exported JSON file to merge history and settings.</p>
+                <p className="text-[12px] text-ink-muted mb-2">
+                  Paste a previously exported JSON file to merge history and settings.
+                </p>
                 <textarea
                   value={importJson}
                   onChange={(e) => setImportJson(e.target.value)}
@@ -514,15 +676,36 @@ export function HistoryView({ onClose, onUseEntry }: HistoryViewProps) {
                   className="w-full border border-line bg-surface text-ink p-2 font-mono text-[11px] outline-none focus:border-clay"
                 />
                 <div className="flex gap-2">
-                  <button type="button" onClick={handleImport} className="flex-1 h-9 border border-line bg-surface text-ink hover:bg-field">Import</button>
-                  <button type="button" onClick={() => { setImportJson(''); setImportResult(null); }} className="h-9 px-3 border border-line bg-surface text-ink-muted hover:bg-field">Clear</button>
+                  <button
+                    type="button"
+                    onClick={handleImport}
+                    className="flex-1 h-9 border border-line bg-surface text-ink hover:bg-field"
+                  >
+                    Import
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImportJson('');
+                      setImportResult(null);
+                    }}
+                    className="h-9 px-3 border border-line bg-surface text-ink-muted hover:bg-field"
+                  >
+                    Clear
+                  </button>
                 </div>
                 {importResult && (
-                  <div className={`p-2 text-[11px] rounded-[4px] ${importResult.errors.length > 0 ? 'bg-danger/10 text-danger' : 'bg-clay/10 text-clay'}`}>
-                    <p>Imported: {importResult.imported}, Skipped: {importResult.skipped}</p>
+                  <div
+                    className={`p-2 text-[11px] rounded-[4px] ${importResult.errors.length > 0 ? 'bg-danger/10 text-danger' : 'bg-clay/10 text-clay'}`}
+                  >
+                    <p>
+                      Imported: {importResult.imported}, Skipped: {importResult.skipped}
+                    </p>
                     {importResult.errors.length > 0 && (
                       <ul className="mt-1 list-disc list-inside space-y-0.5">
-                        {importResult.errors.map((err, i) => <li key={i}>{err}</li>)}
+                        {importResult.errors.map((err, i) => (
+                          <li key={i}>{err}</li>
+                        ))}
                       </ul>
                     )}
                   </div>
@@ -530,7 +713,18 @@ export function HistoryView({ onClose, onUseEntry }: HistoryViewProps) {
               </section>
             </div>
             <footer className="flex justify-end gap-2 border-t border-line p-4">
-              <button type="button" onClick={() => { setShowImportExport(false); setImportJson(''); setImportResult(null); setExportJson(''); }} className="h-9 px-3 border border-line bg-surface text-ink hover:bg-field">Close</button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowImportExport(false);
+                  setImportJson('');
+                  setImportResult(null);
+                  setExportJson('');
+                }}
+                className="h-9 px-3 border border-line bg-surface text-ink hover:bg-field"
+              >
+                Close
+              </button>
             </footer>
           </div>
         </div>
