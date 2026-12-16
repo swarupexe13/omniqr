@@ -69,3 +69,56 @@ export function AlertIcon(props: IconProps) {
     </StrokeIcon>
   );
 }
+
+export function UploadIcon(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
+    </StrokeIcon>
+  );
+}
+
+export function ClipboardIcon(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M9 4.5h6M9 3h6a1 1 0 0 1 1 1v2H8V4a1 1 0 0 1 1-1Z" />
+      <path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2" />
+      <path d="M9 11h6M9 15h4" />
+    </StrokeIcon>
+  );
+}
+
+export function CameraIcon(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M4 8h2.5L8 5.5h8L17.5 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </StrokeIcon>
+  );
+}
+
+export function ScanIcon(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" />
+      <path d="M4 12h16" />
+    </StrokeIcon>
+  );
+}
+
+export function CopyIcon(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <rect x="9" y="9" width="11" height="11" rx="1" />
+      <path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1" />
+    </StrokeIcon>
+  );
+}
+
+export function CheckIcon(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="m4 12.5 5 5L20 6.5" />
+    </StrokeIcon>
+  );
+}

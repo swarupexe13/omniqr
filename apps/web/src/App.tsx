@@ -14,7 +14,14 @@ import { ThemeToggle } from './components/ThemeToggle';
 import { QrArtwork } from './components/QrArtwork';
 import { PreviewPlaceholder } from './components/PreviewPlaceholder';
 import { StructuredEditor } from './components/StructuredEditor';
-import { ArrowUpRightIcon, AlertIcon, DownloadIcon, GitHubIcon } from './components/icons';
+import { ScanView } from './components/ScanView';
+import {
+  ArrowUpRightIcon,
+  AlertIcon,
+  DownloadIcon,
+  GitHubIcon,
+  ScanIcon,
+} from './components/icons';
 import { detectInput } from './lib/classify';
 import { cn } from './lib/cn';
 import { downloadQrPng, downloadQrSvg, EXPORT_SIZES, type ExportSize } from './lib/download';
@@ -75,6 +82,7 @@ export function App() {
   const [exportSize, setExportSize] = useState<ExportSize>(1024);
   const [exportFormat, setExportFormat] = useState<ExportFormat | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [scanOpen, setScanOpen] = useState(false);
 
   const payload = mode === 'text' ? text : structuredPayload;
 
@@ -149,6 +157,13 @@ export function App() {
     setExportError(null);
   }
 
+  function handleScanResult(scannedText: string) {
+    setText(scannedText);
+    setMode('text');
+    setScanOpen(false);
+    setExportError(null);
+  }
+
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-line">
@@ -163,6 +178,15 @@ export function App() {
           </a>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setScanOpen(true)}
+              className="hidden h-9 items-center gap-2 border border-line px-3 text-[12px] text-ink-muted hover:border-ink/40 hover:text-ink hover:bg-surface sm:inline-flex"
+              aria-label="Scan a QR code"
+            >
+              <ScanIcon className="size-3.5" />
+              <span className="font-mono text-[10.5px] uppercase">Scan</span>
+            </button>
             <a
               href={REPOSITORY_URL}
               target="_blank"
@@ -551,7 +575,7 @@ export function App() {
       <footer className="border-t border-line">
         <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-5 py-6 text-[12px] text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
           <p>
-            OmniQR <span aria-hidden="true">·</span> v0.2.0 <span aria-hidden="true">·</span>{' '}
+            OmniQR <span aria-hidden="true">·</span> v0.3.0 <span aria-hidden="true">·</span>{' '}
             Apache-2.0
           </p>
           <div className="flex items-center gap-4">
@@ -564,6 +588,17 @@ export function App() {
           </div>
         </div>
       </footer>
+
+      {scanOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="scan-title"
+        >
+          <ScanView onPayloadDecoded={handleScanResult} onClose={() => setScanOpen(false)} />
+        </div>
+      )}
     </div>
   );
 }
