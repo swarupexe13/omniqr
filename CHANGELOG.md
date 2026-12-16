@@ -8,6 +8,12 @@ package release.
 
 ## [Unreleased]
 
+### Changed
+
+- Upgraded `@noble/hashes` from 1.8.2 to 2.5.0 (security-dependency group). Subpath imports
+  updated to the v2 module paths (`@noble/hashes/argon2.js`, `@noble/hashes/utils.js`); all
+  OmniQR Secure tests pass with the new version.
+
 ### Planned
 
 - PDF export.

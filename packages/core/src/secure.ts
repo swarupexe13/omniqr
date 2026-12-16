@@ -28,8 +28,8 @@
  * - Wrong-password detection (auth tag fails)
  */
 
-import { argon2id } from '@noble/hashes/argon2';
-import { randomBytes } from '@noble/hashes/utils';
+import { argon2id } from '@noble/hashes/argon2.js';
+import { randomBytes } from '@noble/hashes/utils.js';
 
 function encodeBase64Url(bytes: Uint8Array): string {
   const base64 = btoa(String.fromCharCode(...bytes));
