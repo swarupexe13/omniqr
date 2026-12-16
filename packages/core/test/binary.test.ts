@@ -7,10 +7,10 @@ import {
   chunkFile,
   decodeFrameFromText,
   DEFAULT_BINARY_OPTIONS,
-  deserializeFrame,
+  deserializeBinaryFrame,
   maxPayloadBytesPerChunk,
   reassembleChunks,
-  serializeFrame,
+  serializeBinaryFrame,
   sha256,
 } from '../src';
 
@@ -49,7 +49,7 @@ describe('binary.ts — OmniQR Binary', () => {
     });
   });
 
-  describe('serializeFrame/deserializeFrame', () => {
+  describe('serializeBinaryFrame/deserializeBinaryFrame', () => {
     it('round-trips a valid frame', () => {
       const payload = new TextEncoder().encode('test payload');
       const fileHash = new Uint8Array(32).fill(1);
@@ -68,8 +68,8 @@ describe('binary.ts — OmniQR Binary', () => {
         chunkHash,
       };
 
-      const serialized = serializeFrame(frame);
-      const deserialized = deserializeFrame(serialized);
+      const serialized = serializeBinaryFrame(frame);
+      const deserialized = deserializeBinaryFrame(serialized);
 
       expect(deserialized.header.version).toBe(1);
       expect(deserialized.header.flags).toBe(0);
@@ -83,17 +83,17 @@ describe('binary.ts — OmniQR Binary', () => {
 
     it('rejects invalid magic', () => {
       const bad = new Uint8Array([0x00, 0x00, 0x00, 0x00, 1, 0, 0, 0, 0, 0, 0, 0]);
-      expect(() => deserializeFrame(bad)).toThrow(BinaryError);
+      expect(() => deserializeBinaryFrame(bad)).toThrow(BinaryError);
     });
 
     it('rejects unsupported version', () => {
-      const bytes = serializeFrame({
+      const bytes = serializeBinaryFrame({
         header: { version: 99, flags: 0, chunkIndex: 0, totalChunks: 1, chunkLength: 0 },
         payload: new Uint8Array(0),
         fileHash: new Uint8Array(32),
         chunkHash: new Uint8Array(32),
       });
-      expect(() => deserializeFrame(bytes)).toThrow(BinaryError);
+      expect(() => deserializeBinaryFrame(bytes)).toThrow(BinaryError);
     });
   });
 
@@ -249,7 +249,7 @@ describe('binary.ts — OmniQR Binary', () => {
         chunkHash: new Uint8Array(32).fill(8),
       };
 
-      const serialized = serializeFrame(frame);
+      const serialized = serializeBinaryFrame(frame);
       const base64 = base64urlEncode(serialized);
       const decoded = decodeFrameFromText(base64);
 

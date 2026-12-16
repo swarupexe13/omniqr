@@ -44,6 +44,9 @@ Current security-relevant areas include:
 - Encrypted payload format validation, wrong-password detection, tamper evidence.
 - Image compositing (canvas-based artistic QR generation with embedded imagery).
 - Binary file chunking, framing, and integrity verification (SHA-256) for multi-code QR encoding.
+- Multi-frame encoding with per-frame CRC32 verification and XOR parity erasure recovery; frames
+  are validated for consistent totals, contiguous indices, and bounded parity counts before
+  reassembly.
 - Dependency integrity.
 - Browser-only data handling and absence of accidental uploads.
 - Future archives and network transfer.

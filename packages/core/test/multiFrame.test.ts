@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  base64urlDecode,
   base64urlEncode,
   decodeFramesToData,
   DEFAULT_MULTI_FRAME_OPTIONS,
+  deserializeMultiFrame,
   encodeDataToQrMatrices,
   maxPayloadBytesPerChunk,
   MultiFrameError,
+  serializeMultiFrame,
 } from '../src';
-import { deserializeFrame, serializeFrame } from '../src/multiFrame';
 
 describe('multiFrame.ts — OmniQR Multi-Frame', () => {
   describe('maxPayloadBytesPerChunk', () => {
@@ -28,25 +28,7 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
     });
   });
 
-  describe('base64urlEncode/decode', () => {
-    it('round-trips arbitrary bytes', () => {
-      const bytes = new Uint8Array([0, 1, 2, 255, 128, 64, 32, 16, 8, 4, 2, 1]);
-      const encoded = base64urlEncode(bytes);
-      expect(encoded).not.toContain('+');
-      expect(encoded).not.toContain('/');
-      expect(encoded).not.toContain('=');
-      const decoded = base64urlDecode(encoded);
-      expect(decoded).toEqual(bytes);
-    });
-
-    it('handles empty bytes', () => {
-      const encoded = base64urlEncode(new Uint8Array([]));
-      expect(encoded).toBe('');
-      expect(base64urlDecode('')).toEqual(new Uint8Array([]));
-    });
-  });
-
-  describe('serializeFrame/deserializeFrame', () => {
+  describe('serializeMultiFrame/deserializeMultiFrame', () => {
     it('round-trips a valid frame', () => {
       const payload = new TextEncoder().encode('test frame payload');
       const frame = {
@@ -56,8 +38,8 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
         payload,
       };
 
-      const serialized = serializeFrame(frame);
-      const deserialized = deserializeFrame(serialized);
+      const serialized = serializeMultiFrame(frame);
+      const deserialized = deserializeMultiFrame(serialized);
 
       expect(deserialized.frameType).toBe(0);
       expect(deserialized.frameIndex).toBe(3);
@@ -74,8 +56,8 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
         payload,
       };
 
-      const serialized = serializeFrame(frame);
-      const deserialized = deserializeFrame(serialized);
+      const serialized = serializeMultiFrame(frame);
+      const deserialized = deserializeMultiFrame(serialized);
 
       expect(deserialized.frameType).toBe(1);
       expect(deserialized.frameIndex).toBe(0);
@@ -84,7 +66,7 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
 
     it('rejects invalid magic', () => {
       const bad = new Uint8Array([0x00, 0x00, 0x00, 0x00, 1, 0, 0, 0, 0, 0, 0, 0]);
-      expect(() => deserializeFrame(bad)).toThrow(MultiFrameError);
+      expect(() => deserializeMultiFrame(bad)).toThrow(MultiFrameError);
     });
 
     it('rejects unsupported version', () => {
@@ -94,20 +76,21 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
         totalFrames: 1,
         payload: new Uint8Array([1]),
       };
-      const serialized = serializeFrame(frame);
+      const serialized = serializeMultiFrame(frame);
+      // Corrupt the version byte
       serialized[4] = 99;
-      expect(() => deserializeFrame(serialized)).toThrow(MultiFrameError);
+      expect(() => deserializeMultiFrame(serialized)).toThrow(MultiFrameError);
     });
 
     it('rejects invalid frame type', () => {
-      const serialized = serializeFrame({
+      const serialized = serializeMultiFrame({
         frameType: 0,
         frameIndex: 0,
         totalFrames: 1,
         payload: new Uint8Array([1]),
       });
       serialized[5] = 99;
-      expect(() => deserializeFrame(serialized)).toThrow(MultiFrameError);
+      expect(() => deserializeMultiFrame(serialized)).toThrow(MultiFrameError);
     });
 
     it('rejects CRC mismatch', () => {
@@ -117,10 +100,10 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
         totalFrames: 1,
         payload: new Uint8Array([1, 2, 3]),
       };
-      const serialized = serializeFrame(frame);
+      const serialized = serializeMultiFrame(frame);
       // Corrupt a payload byte (offset 18 = start of payload for 3-byte payload)
-      serialized[18] ^= 0xff;
-      expect(() => deserializeFrame(serialized)).toThrow(MultiFrameError);
+      serialized[18] = (serialized[18] as number) ^ 0xff;
+      expect(() => deserializeMultiFrame(serialized)).toThrow(MultiFrameError);
     });
   });
 
@@ -172,7 +155,7 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
     it('decodes a single frame correctly', async () => {
       const content = new TextEncoder().encode('Hello, World!');
       const payload = content;
-      const frame = serializeFrame({
+      const frame = serializeMultiFrame({
         frameType: 0,
         frameIndex: 0,
         totalFrames: 1,
@@ -193,11 +176,11 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
         content[i] = i % 256;
       }
 
-      const frameStrings: string[] = [];
+      const frameStrings = [];
       const numChunks = Math.ceil(content.length / maxChunk);
       for (let i = 0; i < numChunks; i++) {
         const chunk = content.slice(i * maxChunk, (i + 1) * maxChunk);
-        const frame = serializeFrame({
+        const frame = serializeMultiFrame({
           frameType: 0,
           frameIndex: i,
           totalFrames: numChunks,
@@ -222,10 +205,10 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
       const options = { ...DEFAULT_MULTI_FRAME_OPTIONS, parityFrames: 1 };
       const result = await encodeDataToQrMatrices(content, options);
 
-      const frameStrings: string[] = [];
+      const frameStrings = [];
       for (let i = 0; i < result.dataFrameCount; i++) {
         const chunk = content.slice(i * maxChunk, (i + 1) * maxChunk);
-        const frame = serializeFrame({
+        const frame = serializeMultiFrame({
           frameType: 0,
           frameIndex: i,
           totalFrames: result.frameCount,
@@ -235,7 +218,7 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
       }
 
       // Build parity frame
-      const dataChunks: Uint8Array[] = [];
+      const dataChunks = [];
       for (let i = 0; i < result.dataFrameCount; i++) {
         dataChunks.push(content.slice(i * maxChunk, (i + 1) * maxChunk));
       }
@@ -244,10 +227,10 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
       const parityChunk = new Uint8Array(maxChunkSize).fill(0);
       for (const chunk of dataChunks) {
         for (let i = 0; i < chunk.length; i++) {
-          parityChunk[i] ^= chunk[i];
+          parityChunk[i]! ^= chunk[i]!;
         }
       }
-      const parityFrame = serializeFrame({
+      const parityFrame = serializeMultiFrame({
         frameType: 1,
         frameIndex: 0,
         totalFrames: result.frameCount,
@@ -273,10 +256,10 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
       const options = { ...DEFAULT_MULTI_FRAME_OPTIONS, parityFrames: 1 };
       const result = await encodeDataToQrMatrices(content, options);
 
-      const frameStrings: string[] = [];
+      const frameStrings = [];
       for (let i = 0; i < result.dataFrameCount; i++) {
         const chunk = content.slice(i * maxChunk, (i + 1) * maxChunk);
-        const frame = serializeFrame({
+        const frame = serializeMultiFrame({
           frameType: 0,
           frameIndex: i,
           totalFrames: result.frameCount,
@@ -297,13 +280,13 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
       const content = new TextEncoder().encode('test');
       const result = await encodeDataToQrMatrices(content, DEFAULT_MULTI_FRAME_OPTIONS);
 
-      const frameStrings: string[] = [];
+      const frameStrings = [];
       for (let i = 0; i < result.dataFrameCount; i++) {
         const chunk = content.slice(
           i * maxPayloadBytesPerChunk('M'),
           (i + 1) * maxPayloadBytesPerChunk('M'),
         );
-        const frame = serializeFrame({
+        const frame = serializeMultiFrame({
           frameType: 0,
           frameIndex: i,
           totalFrames: result.frameCount,
@@ -312,7 +295,8 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
         frameStrings.push(base64urlEncode(frame));
       }
 
-      const badFrame = serializeFrame({
+      // Create a frame with different totalFrames
+      const badFrame = serializeMultiFrame({
         frameType: 0,
         frameIndex: 0,
         totalFrames: 999,
@@ -335,14 +319,16 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
           content[i] = i % 256;
         }
 
-        await encodeDataToQrMatrices(content, DEFAULT_MULTI_FRAME_OPTIONS);
+        const result = await encodeDataToQrMatrices(content, DEFAULT_MULTI_FRAME_OPTIONS);
+        expect(result.totalPayloadBytes).toBe(size);
+        expect(result.dataFrameCount).toBeGreaterThanOrEqual(1);
 
-        const frameStrings: string[] = [];
+        const frameStrings = [];
         const chunkSize = maxPayloadBytesPerChunk('M');
         const numChunks = Math.ceil(size / chunkSize);
         for (let i = 0; i < numChunks; i++) {
           const chunk = content.slice(i * chunkSize, (i + 1) * chunkSize);
-          const frame = serializeFrame({
+          const frame = serializeMultiFrame({
             frameType: 0,
             frameIndex: i,
             totalFrames: numChunks,

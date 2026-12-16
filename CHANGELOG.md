@@ -13,8 +13,31 @@ package release.
 - PDF export.
 - Readability assessment across independent decoders.
 - Transform testing (resize, JPEG, blur, perspective, cropping).
-- Colour codes and multi-frame encodings.
+- Colour codes.
+- Multi-frame web UI (scan-and-reassemble flow for multi-frame payloads).
+- Fountain/erasure-code evaluation (RaptorQ, RFC 6330).
 - CLI and SDK packages.
+
+## [0.8.0] — 2026-12-16
+
+### Added
+
+- Multi-frame QR encoding core: split arbitrary data into multiple QR frames (`OMQM` magic prefix,
+  v1 frame format) so large payloads can be distributed across several scannable codes.
+- XOR parity frames for erasure recovery: with P parity frames, up to P missing or damaged data
+  frames can be reconstructed.
+- Per-frame CRC32 integrity verification; tampered frames are detected and rejected.
+- Core primitives `encodeDataToQrMatrices()` and `decodeFramesToData()` with comprehensive tests,
+  including single-frame, multi-frame, parity recovery, and rejection of inconsistent frames.
+- Frame serialization primitives `serializeMultiFrame()`/`deserializeMultiFrame()` (renamed
+  exports of the binary frame helpers to `serializeBinaryFrame()`/`deserializeBinaryFrame()` to
+  avoid name collisions).
+
+### Security
+
+- All encoding and decoding happens locally in the browser; no payload data is transmitted.
+- Frames are validated for consistent totals, contiguous indices, and CRC32 before reassembly.
+- Recovery is bounded by the configured parity count; excessive frame loss fails closed.
 
 ## [0.7.0] — 2026-12-16
 

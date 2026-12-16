@@ -84,7 +84,8 @@ It will not be labelled production-ready without reproducible evidence.
 ## Phase 5 — Advanced visual encoding
 
 - [ ] Colour barcode research and a versioned custom protocol
-- [ ] Multi-frame QR with missing-frame recovery
+- [x] Multi-frame QR with missing-frame recovery (core library: `OMQM` frame format, XOR parity
+      erasure recovery, CRC32 per frame)
 - [ ] Fountain/erasure-code evaluation (including RaptorQ, RFC 6330)
 - [ ] Animation and image-sequence exports
 - [ ] Cross-device decoding benchmarks

@@ -11,7 +11,8 @@ available.
 
 ## Current status
 
-**Phase 1A, 1B, 1C, 2, and 3 (OmniQR Canvas core) are complete.**
+**Phase 1A, 1B, 1C, 2, 3 (OmniQR Canvas core), 4 (binary core), and the multi-frame core of
+Phase 5 are complete.**
 
 - Enter text or a URL and get a live, standards-compliant QR code.
 - Build Wi-Fi, contact, email, SMS, phone, location, and calendar payloads through validated forms.
@@ -26,6 +27,8 @@ available.
 - Create artistic QR codes with embedded imagery using canvas compositing.
 - Encode arbitrary files into one or more QR codes with streaming compression, chunking, framing,
   and integrity verification (SHA-256).
+- Split large payloads into multiple QR frames with XOR parity erasure recovery (core library; a
+  scan-and-reassemble UI is not built yet).
 - Inspect the exact encoded payload before exporting.
 - Choose error correction from L, M, Q, or H.
 - Download a PNG at 512, 1024, or 2048 px.
@@ -66,7 +69,7 @@ npm run check
 ```
 
 This runs formatting checks, ESLint, TypeScript checks, unit and integration tests, and a
-production build. The current suite is 126 automated tests: 105 in the core package and 21 in the web
+production build. The current suite is 152 automated tests: 131 in the core package and 21 in the web
 application. Exported PNGs for both a plain link and a Wi-Fi preset were additionally decoded with
 OpenCV's independent QR detector in a real browser session; these are one-off manual checks, not yet
 CI tests. Individual commands:

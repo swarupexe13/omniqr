@@ -138,22 +138,22 @@ export function deserializeFrame(data: Uint8Array): {
     throw new MultiFrameError('Invalid frame magic.');
   }
 
-  const version = data[offset++];
+  const version = data[offset++]!;
   if (version !== FRAME_VERSION) {
     throw new MultiFrameError(`Unsupported frame version: ${version}.`);
   }
 
-  const frameType = data[offset++];
+  const frameType = data[offset++]!;
   if (frameType !== FRAME_TYPE_DATA && frameType !== FRAME_TYPE_PARITY) {
     throw new MultiFrameError(`Invalid frame type: ${frameType}.`);
   }
 
   const frameIndex =
-    (data[offset++] << 24) | (data[offset++] << 16) | (data[offset++] << 8) | data[offset++];
+    (data[offset++]! << 24) | (data[offset++]! << 16) | (data[offset++]! << 8) | data[offset++]!;
   const totalFrames =
-    (data[offset++] << 24) | (data[offset++] << 16) | (data[offset++] << 8) | data[offset++];
+    (data[offset++]! << 24) | (data[offset++]! << 16) | (data[offset++]! << 8) | data[offset++]!;
   const payloadLength =
-    (data[offset++] << 24) | (data[offset++] << 16) | (data[offset++] << 8) | data[offset++];
+    (data[offset++]! << 24) | (data[offset++]! << 16) | (data[offset++]! << 8) | data[offset++]!;
 
   const payloadStart = offset;
   const payloadEnd = payloadStart + payloadLength;
@@ -165,10 +165,10 @@ export function deserializeFrame(data: Uint8Array): {
 
   // Verify CRC32
   const storedCrc =
-    ((data[payloadEnd] << 24) |
-      (data[payloadEnd + 1] << 16) |
-      (data[payloadEnd + 2] << 8) |
-      data[payloadEnd + 3]) >>>
+    ((data[payloadEnd]! << 24) |
+      (data[payloadEnd + 1]! << 16) |
+      (data[payloadEnd + 2]! << 8) |
+      data[payloadEnd + 3]!) >>>
     0;
   const computedCrc = crc32(payload);
   if (storedCrc !== computedCrc) {
@@ -203,7 +203,7 @@ export class MultiFrameError extends Error {
 function crc32(data: Uint8Array): number {
   let crc = 0xffffffff;
   for (let i = 0; i < data.length; i++) {
-    crc ^= data[i];
+    crc ^= data[i]!;
     for (let j = 0; j < 8; j++) {
       if (crc & 1) {
         crc = (crc >>> 1) ^ 0xedb88320;
@@ -243,7 +243,7 @@ function computeParityChunks(dataChunks: Uint8Array[], parityCount: number): Uin
     for (let k = p; k < dataChunks.length; k += parityCount) {
       const chunk = dataChunks[k]!;
       for (let i = 0; i < chunk.length; i++) {
-        parity[i] ^= chunk[i];
+        parity[i]! ^= chunk[i]!;
       }
     }
     parityChunks.push(parity);
@@ -297,10 +297,13 @@ function recoverMissingChunks(
     // XOR out all available data chunks in the same parity group
     for (let k = parityGroup; k < dataCount; k += parityCount) {
       if (k === missingIndex) continue;
-      const chunk = dataChunks[k];
-      if (chunk === undefined) continue;
-      for (let i = 0; i < chunk.length; i++) {
-        recoveredChunk[i] ^= chunk[i]!;
+      const chunk = dataChunks[k]!;
+      if (!chunk) continue;
+      const chunkArr = chunk as Uint8Array;
+      const len = chunkArr.length;
+      for (let i = 0; i < len; i++) {
+        const byte = chunkArr[i] as number;
+        recoveredChunk[i] = (recoveredChunk[i] as number) ^ byte;
       }
     }
 
@@ -405,7 +408,7 @@ export async function decodeFramesToData(
   }
 
   // Determine total frames from first frame
-  const totalFrames = frames[0].totalFrames;
+  const totalFrames = frames[0]!.totalFrames;
   for (const frame of frames) {
     if (frame.totalFrames !== totalFrames) {
       throw new MultiFrameError('Frames have inconsistent total frame counts.');
@@ -512,7 +515,7 @@ export async function decodeFramesToData(
 export function base64urlEncode(data: Uint8Array): string {
   let binary = '';
   for (let i = 0; i < data.length; i++) {
-    binary += String.fromCharCode(data[i]);
+    binary += String.fromCharCode(data[i]!);
   }
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 }

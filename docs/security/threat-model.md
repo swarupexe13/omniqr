@@ -94,7 +94,10 @@ threats so the architecture does not ignore them.
 
 ### Multi-frame and large-file transfer
 
-- Frame injection, replay, truncation, and missing-frame denial of service.
+- Frame injection, replay, truncation, and missing-frame denial of service. The multi-frame core
+  (v0.8.0) mitigates frame injection and truncation with per-frame CRC32, consistent-total and
+  contiguous-index validation, and bounded parity-based recovery; it fails closed when more frames
+  are lost than the parity count allows.
 - Unauthorized local-network peers and weak pairing.
 - Upload without informed consent.
 - Temporary-file leakage and cleanup failures.
