@@ -10,9 +10,30 @@ package release.
 
 ### Planned
 
-- Structured QR presets, image and camera scanning, local history, and settings.
+- Image and camera scanning, local history, and settings.
+- PDF export.
 - Authenticated encryption for OmniQR Secure.
 - Artistic, image-based, colour, and multi-frame encodings.
+- CLI and SDK packages.
+
+## [0.2.0] — 2026-12-16
+
+### Added
+
+- Structured Wi-Fi, contact (vCard 3.0), email, SMS, phone, location, and calendar presets.
+- Framework-independent payload builders with validation, escaping, and UTF-8-safe line folding.
+- Payload inspector for viewing the exact content before export.
+- Clear error states and warnings for sensitive fields such as Wi-Fi passwords.
+- Core tests for exact payloads, escaping, folding, validation, and independent jsQR round-trips.
+- Web tests for preset forms, validation messages, and mode switching.
+- Structured preset format documentation.
+
+### Security
+
+- Structured presets remain plain, unencrypted QR content; the UI says so.
+- Wi-Fi passwords and contact details are explicitly described as readable by anyone who scans the
+  code.
+- Validation messages never echo the entered field value.
 
 ## [0.1.0] — 2026-12-16
 
