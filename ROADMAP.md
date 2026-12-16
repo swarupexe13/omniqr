@@ -46,7 +46,8 @@ one stable.
 - [x] Privacy-preserving retention controls
 - [x] Settings for theme, defaults, and export preferences
 - [x] Import/export of non-sensitive settings
-- [ ] Accessibility and cross-browser test pass
+- [x] Automated accessibility audit (axe-core WCAG A/AA rules over the main views and modals)
+- [ ] Cross-browser and manual assistive-technology test pass
 
 ## Phase 2 — OmniQR Secure
 

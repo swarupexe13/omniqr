@@ -13,6 +13,11 @@ package release.
 - Versioned protocol specifications written from the implementation: multi-frame `OMQM` v1 and
   binary `OMQB` v1 (`docs/specifications/`), including validation rules, capacity bounds, and
   known limits.
+- PWA offline install: web app manifest, installable icons from a reproducible generator, and a
+  same-origin stale-while-revalidate service worker registered in production builds only.
+- Automated accessibility audit (axe-core, WCAG A/AA) over the main application and both transfer
+  modals; ESLint is now completely clean.
+- Git tags and GitHub Releases for v0.8.0, v0.9.0, and v0.10.0; repository description and topics.
 
 ### Planned
 
