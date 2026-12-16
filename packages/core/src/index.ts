@@ -123,12 +123,14 @@ export {
 } from './types';
 export {
   encodeDataToQrMatrices,
+  encodeDataToFrameStrings,
   decodeFramesToData,
   serializeFrame as serializeMultiFrame,
   deserializeFrame as deserializeMultiFrame,
   DEFAULT_MULTI_FRAME_OPTIONS,
   type MultiFrameOptions,
   type MultiFrameResult,
+  type MultiFrameStringsResult,
   type MultiFrameDecodeOptions,
   type MultiFrameDecodeResult,
 } from './multiFrame';

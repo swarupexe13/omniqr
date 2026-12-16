@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  base64urlDecode,
   base64urlEncode,
   decodeFramesToData,
+  encodeDataToFrameStrings,
   DEFAULT_MULTI_FRAME_OPTIONS,
   deserializeMultiFrame,
   encodeDataToQrMatrices,
@@ -148,6 +150,51 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
 
     it('rejects empty data', async () => {
       await expect(encodeDataToQrMatrices(new Uint8Array(0))).rejects.toThrow(MultiFrameError);
+    });
+  });
+
+  describe('encodeDataToFrameStrings', () => {
+    it('produces one base64url string per frame, data frames first', async () => {
+      const content = new TextEncoder().encode('multi-frame string round-trip');
+      const result = await encodeDataToFrameStrings(content, DEFAULT_MULTI_FRAME_OPTIONS);
+
+      expect(result.frameStrings.length).toBe(result.frameCount);
+      expect(result.dataFrameCount).toBe(1);
+      expect(result.parityFrameCount).toBe(1);
+      expect(result.totalPayloadBytes).toBe(content.length);
+
+      // Every string decodes as base64url and validates as a frame
+      for (const text of result.frameStrings) {
+        const frame = deserializeMultiFrame(base64urlDecode(text));
+        expect([0, 1]).toContain(frame.frameType);
+      }
+    });
+
+    it('round-trips through decodeFramesToData', async () => {
+      const content = new TextEncoder().encode('frame strings must reassemble exactly');
+      const result = await encodeDataToFrameStrings(content, DEFAULT_MULTI_FRAME_OPTIONS);
+
+      const decoded = await decodeFramesToData(result.frameStrings, DEFAULT_MULTI_FRAME_OPTIONS);
+      expect(decoded.data).toEqual(content);
+      expect(decoded.recoveredFrames).toBe(0);
+    });
+
+    it('round-trips large data with parity recovery', async () => {
+      const content = new Uint8Array(3500);
+      for (let i = 0; i < content.length; i++) {
+        content[i] = i % 256;
+      }
+      const result = await encodeDataToFrameStrings(content, DEFAULT_MULTI_FRAME_OPTIONS);
+
+      // Drop one data frame and recover it from parity
+      const withLoss = result.frameStrings.filter((_, i) => i !== 0);
+      const decoded = await decodeFramesToData(withLoss, DEFAULT_MULTI_FRAME_OPTIONS);
+      expect(decoded.data).toEqual(content);
+      expect(decoded.recoveredFrames).toBe(1);
+    });
+
+    it('rejects empty data', async () => {
+      await expect(encodeDataToFrameStrings(new Uint8Array(0))).rejects.toThrow(MultiFrameError);
     });
   });
 

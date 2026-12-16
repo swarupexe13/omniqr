@@ -8,6 +8,14 @@ package release.
 
 ## [Unreleased]
 
+### Added
+
+- Multi-frame web UI ("Frames" tab): split text into multiple QR frames with selectable parity
+  count, preview and export every frame as SVG, copy the raw frame texts, and reassemble a payload
+  from pasted frame texts with parity recovery of lost frames.
+- Core `encodeDataToFrameStrings()` primitive exposing the base64url frame texts used by the UI.
+- Footer version string corrected to the current release.
+
 ### Changed
 
 - Upgraded `@noble/hashes` from 1.8.2 to 2.5.0 (security-dependency group). Subpath imports
@@ -20,7 +28,6 @@ package release.
 - Readability assessment across independent decoders.
 - Transform testing (resize, JPEG, blur, perspective, cropping).
 - Colour codes.
-- Multi-frame web UI (scan-and-reassemble flow for multi-frame payloads).
 - Fountain/erasure-code evaluation (RaptorQ, RFC 6330).
 - CLI and SDK packages.
 

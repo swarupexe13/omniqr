@@ -17,6 +17,7 @@ import { StructuredEditor } from './components/StructuredEditor';
 import { ScanView } from './components/ScanView';
 import { HistoryView } from './components/HistoryView';
 import { SettingsView } from './components/SettingsView';
+import { MultiFrameView } from './components/MultiFrameView';
 import {
   ArrowUpRightIcon,
   AlertIcon,
@@ -25,6 +26,7 @@ import {
   ScanIcon,
   FolderIcon,
   GearIcon,
+  LayersIcon,
 } from './components/icons';
 import { detectInput } from './lib/classify';
 import { cn } from './lib/cn';
@@ -89,6 +91,7 @@ export function App() {
   const [scanOpen, setScanOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [multiFrameOpen, setMultiFrameOpen] = useState(false);
 
   const payload = mode === 'text' ? text : structuredPayload;
 
@@ -199,6 +202,15 @@ export function App() {
             >
               <ScanIcon className="size-3.5" />
               <span className="font-mono text-[10.5px] uppercase">Scan</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMultiFrameOpen(true)}
+              className="hidden h-9 items-center gap-2 border border-line px-3 text-[12px] text-ink-muted hover:border-ink/40 hover:text-ink hover:bg-surface sm:inline-flex"
+              aria-label="Multi-frame codes"
+            >
+              <LayersIcon className="size-3.5" />
+              <span className="font-mono text-[10.5px] uppercase">Frames</span>
             </button>
             <button
               type="button"
@@ -605,7 +617,7 @@ export function App() {
       <footer className="border-t border-line">
         <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-5 py-6 text-[12px] text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
           <p>
-            OmniQR <span aria-hidden="true">·</span> v0.3.0 <span aria-hidden="true">·</span>{' '}
+            OmniQR <span aria-hidden="true">·</span> v0.8.0 <span aria-hidden="true">·</span>{' '}
             Apache-2.0
           </p>
           <div className="flex items-center gap-4">
@@ -649,6 +661,17 @@ export function App() {
           aria-labelledby="settings-title"
         >
           <SettingsView onClose={() => setSettingsOpen(false)} />
+        </div>
+      )}
+
+      {multiFrameOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="multiframe-title"
+        >
+          <MultiFrameView onClose={() => setMultiFrameOpen(false)} />
         </div>
       )}
     </div>

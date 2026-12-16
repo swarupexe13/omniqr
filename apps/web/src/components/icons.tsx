@@ -218,6 +218,16 @@ export function LockIcon(props: IconProps) {
   );
 }
 
+export function LayersIcon(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="m12 2 9 5-9 5-9-5 9-5Z" />
+      <path d="m3 12 9 5 9-5" />
+      <path d="m3 17 9 5 9-5" />
+    </StrokeIcon>
+  );
+}
+
 export function ImageIcon(props: IconProps) {
   return (
     <StrokeIcon {...props}>

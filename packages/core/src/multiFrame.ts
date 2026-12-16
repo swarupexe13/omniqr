@@ -313,14 +313,24 @@ function recoverMissingChunks(
   return recovered as Uint8Array[];
 }
 
+export interface MultiFrameStringsResult {
+  /** Base64url-encoded frame strings: data frames first, then parity frames. */
+  readonly frameStrings: readonly string[];
+  readonly dataFrameCount: number;
+  readonly parityFrameCount: number;
+  readonly frameCount: number;
+  readonly totalPayloadBytes: number;
+}
+
 /**
- * Encode arbitrary data into an array of QR matrices, one per frame.
- * Includes parity frames for erasure recovery.
+ * Compute the QR text payload for every frame (base64url of serialized frame
+ * bytes), data frames first, then parity frames. Shared by
+ * {@link encodeDataToQrMatrices} and UI layers that need the raw frame text.
  */
-export async function encodeDataToQrMatrices(
+export async function encodeDataToFrameStrings(
   data: Uint8Array,
   options: MultiFrameOptions = DEFAULT_MULTI_FRAME_OPTIONS,
-): Promise<MultiFrameResult> {
+): Promise<MultiFrameStringsResult> {
   if (data.length === 0) {
     throw new MultiFrameError('Data is empty.');
   }
@@ -336,7 +346,7 @@ export async function encodeDataToQrMatrices(
   const parityFrameCount = parityChunks.length;
   const totalFrames = dataFrameCount + parityFrameCount;
 
-  const matrices: QrMatrix[] = [];
+  const frameStrings: string[] = [];
 
   // Encode data frames
   for (let i = 0; i < dataChunks.length; i++) {
@@ -346,11 +356,7 @@ export async function encodeDataToQrMatrices(
       totalFrames,
       payload: dataChunks[i]!,
     });
-    const base64 = base64urlEncode(frame);
-    const matrix = createClassicQr(base64, {
-      errorCorrectionLevel: options.errorCorrectionLevel,
-    });
-    matrices.push(matrix);
+    frameStrings.push(base64urlEncode(frame));
   }
 
   // Encode parity frames
@@ -361,19 +367,41 @@ export async function encodeDataToQrMatrices(
       totalFrames,
       payload: parityChunks[p]!,
     });
-    const base64 = base64urlEncode(frame);
-    const matrix = createClassicQr(base64, {
-      errorCorrectionLevel: options.errorCorrectionLevel,
-    });
-    matrices.push(matrix);
+    frameStrings.push(base64urlEncode(frame));
   }
 
   return {
-    matrices,
-    frameCount: totalFrames,
+    frameStrings,
     dataFrameCount,
     parityFrameCount,
+    frameCount: totalFrames,
     totalPayloadBytes: data.length,
+  };
+}
+
+/**
+ * Encode arbitrary data into an array of QR matrices, one per frame.
+ * Includes parity frames for erasure recovery.
+ */
+export async function encodeDataToQrMatrices(
+  data: Uint8Array,
+  options: MultiFrameOptions = DEFAULT_MULTI_FRAME_OPTIONS,
+): Promise<MultiFrameResult> {
+  const { frameStrings, dataFrameCount, parityFrameCount, frameCount, totalPayloadBytes } =
+    await encodeDataToFrameStrings(data, options);
+
+  const matrices: QrMatrix[] = frameStrings.map((text) =>
+    createClassicQr(text, {
+      errorCorrectionLevel: options.errorCorrectionLevel,
+    }),
+  );
+
+  return {
+    matrices,
+    frameCount,
+    dataFrameCount,
+    parityFrameCount,
+    totalPayloadBytes,
   };
 }
 

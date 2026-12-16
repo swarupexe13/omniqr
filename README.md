@@ -27,8 +27,8 @@ Phase 5 are complete.**
 - Create artistic QR codes with embedded imagery using canvas compositing.
 - Encode arbitrary files into one or more QR codes with streaming compression, chunking, framing,
   and integrity verification (SHA-256).
-- Split large payloads into multiple QR frames with XOR parity erasure recovery (core library; a
-  scan-and-reassemble UI is not built yet).
+- Split text into multiple QR frames with XOR parity erasure recovery, then reassemble them from
+  pasted frame texts — including recovery of lost frames (Frames tab).
 - Inspect the exact encoded payload before exporting.
 - Choose error correction from L, M, Q, or H.
 - Download a PNG at 512, 1024, or 2048 px.
@@ -69,7 +69,7 @@ npm run check
 ```
 
 This runs formatting checks, ESLint, TypeScript checks, unit and integration tests, and a
-production build. The current suite is 152 automated tests: 131 in the core package and 21 in the web
+production build. The current suite is 163 automated tests: 135 in the core package and 28 in the web
 application. Exported PNGs for both a plain link and a Wi-Fi preset were additionally decoded with
 OpenCV's independent QR detector in a real browser session; these are one-off manual checks, not yet
 CI tests. Individual commands:
