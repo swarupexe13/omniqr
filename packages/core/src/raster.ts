@@ -1,6 +1,8 @@
 import { createQrLayout, type QrRenderOptions } from './render';
 import type { QrMatrix } from './types';
 
+export type { QrRenderOptions } from './render';
+
 export interface QrRaster {
   readonly width: number;
   readonly height: number;

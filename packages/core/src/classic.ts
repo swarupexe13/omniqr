@@ -3,6 +3,8 @@ import QRCode from 'qrcode';
 import { OmniQrError } from './errors';
 import { ERROR_CORRECTION_LEVELS, type ErrorCorrectionLevel, type QrMatrix } from './types';
 
+export type { ErrorCorrectionLevel, QrMatrix } from './types';
+
 export interface ClassicQrOptions {
   /** Defaults to M (about 15% recoverable damage). */
   readonly errorCorrectionLevel?: ErrorCorrectionLevel;

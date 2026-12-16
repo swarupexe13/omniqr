@@ -9,10 +9,11 @@ import {
   encryptString,
   OmniQrError,
   type WifiSecurity,
+  type ErrorCorrectionLevel,
 } from '@omniqr/core';
 
 export type StructuredMode =
-  'wifi' | 'contact' | 'email' | 'sms' | 'phone' | 'location' | 'event' | 'secure';
+  'wifi' | 'contact' | 'email' | 'sms' | 'phone' | 'location' | 'event' | 'secure' | 'artistic';
 export type ContentMode = 'text' | StructuredMode;
 
 export interface ContentModeDefinition {
@@ -30,6 +31,7 @@ export const CONTENT_MODES: readonly ContentModeDefinition[] = [
   { id: 'location', label: 'Place' },
   { id: 'event', label: 'Event' },
   { id: 'secure', label: 'Secure' },
+  { id: 'artistic', label: 'Artistic' },
 ];
 
 export const MODE_STATUS: Readonly<Record<StructuredMode, string>> = {
@@ -41,6 +43,7 @@ export const MODE_STATUS: Readonly<Record<StructuredMode, string>> = {
   location: 'Location link',
   event: 'Calendar event · iCalendar',
   secure: 'Encrypted payload · OmniQR Secure',
+  artistic: 'Artistic QR · embedded image',
 };
 
 export interface PresetResult {
@@ -223,4 +226,36 @@ export async function buildSecure(values: SecureValues): Promise<PresetResult> {
   } catch {
     return { payload: '', error: 'Encryption failed. Try again.' };
   }
+}
+
+export interface ArtisticValues {
+  readonly payload: string;
+  readonly errorCorrectionLevel: ErrorCorrectionLevel;
+  readonly imageFile: File | null;
+  readonly imagePreview: string | null;
+  readonly scale: number;
+  readonly offsetX: number;
+  readonly offsetY: number;
+  readonly cornerRadius: number;
+  readonly opacity: number;
+  readonly protectQuietZone: boolean;
+}
+
+export const INITIAL_ARTISTIC: ArtisticValues = {
+  payload: '',
+  errorCorrectionLevel: 'H',
+  imageFile: null,
+  imagePreview: null,
+  scale: 0.2,
+  offsetX: 0,
+  offsetY: 0,
+  cornerRadius: 0.1,
+  opacity: 1.0,
+  protectQuietZone: true,
+};
+
+export async function buildArtistic(values: ArtisticValues): Promise<PresetResult> {
+  if (values.payload.trim().length === 0) return INCOMPLETE;
+  if (!values.imageFile) return { payload: '', error: 'Please select an image to embed' };
+  return INCOMPLETE; // Actual generation happens in the component via canvas
 }

@@ -58,6 +58,19 @@ export {
 } from './render';
 export { rasterizeQr, type QrRaster } from './raster';
 export {
+  calculateImageMask,
+  DEFAULT_IMAGE_CONFIG,
+  generateArtisticQr,
+  maxSafeImageScale,
+  validateImageConfig,
+  type ArtisticQrOptions,
+  type ArtisticQrResult,
+  type CompositeDescription,
+  type CompositeParams,
+  type CompositedRaster,
+  type ImageConfig,
+} from './artistic';
+export {
   addHistoryEntry,
   applyRetentionPolicy,
   bulkAddTags,
