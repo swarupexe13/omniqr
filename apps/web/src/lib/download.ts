@@ -16,6 +16,15 @@ const EXPORT_OPTIONS: QrRenderOptions = {
   background: QR_BACKGROUND,
 };
 
+export function downloadBytes(bytes: Uint8Array, filename: string): void {
+  // Copy into a fresh Uint8Array so the buffer is a plain ArrayBuffer:
+  // BlobPart rejects Uint8Array<ArrayBufferLike> (which could reference a
+  // SharedArrayBuffer), even though a runtime copy is always safe here.
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  triggerDownload(new Blob([copy], { type: 'application/octet-stream' }), filename);
+}
+
 function triggerDownload(blob: Blob, filename: string): void {
   const objectUrl = URL.createObjectURL(blob);
   const anchor = document.createElement('a');

@@ -8,7 +8,7 @@ import {
 } from '@omniqr/core';
 import { useState } from 'react';
 
-import { downloadQrSvg } from '../lib/download';
+import { downloadBytes, downloadQrSvg } from '../lib/download';
 import { formatNumber } from '../lib/format';
 import { QrArtwork } from './QrArtwork';
 import { AlertIcon, CheckIcon, CopyIcon, DownloadIcon } from './icons';
@@ -43,20 +43,6 @@ function decodeUtf8OrNull(bytes: Uint8Array): string | null {
   } catch {
     return null;
   }
-}
-
-function downloadBytes(bytes: Uint8Array, filename: string): void {
-  const blob = new Blob([bytes], { type: 'application/octet-stream' });
-  const objectUrl = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = objectUrl;
-  anchor.download = filename;
-  anchor.rel = 'noopener';
-  anchor.style.display = 'none';
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
 }
 
 export function MultiFrameView({ onClose }: MultiFrameViewProps) {
