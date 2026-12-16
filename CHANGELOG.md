@@ -10,10 +10,33 @@ package release.
 
 ### Planned
 
-- Local history with IndexedDB, settings, and PDF export.
+- PDF export.
 - Authenticated encryption for OmniQR Secure.
 - Artistic, image-based, colour, and multi-frame encodings.
 - CLI and SDK packages.
+
+## [0.4.0] — 2026-12-16
+
+### Added
+
+- Local history with IndexedDB: persistent storage of generated and scanned QR codes.
+- History view with search, filtering by mode/tags/source, favourite marking, and bulk actions
+  (delete, tag, favourite).
+- Privacy-preserving retention controls: configurable time-based and count-based auto-deletion
+  with favourite protection.
+- Settings panel: theme (light/dark/system), default error correction, export size/format,
+  payload inspector visibility, export confirmation.
+- Settings and history import/export as JSON.
+- Core storage primitives (`addHistoryEntry`, `queryHistory`, `bulkDeleteHistory`, etc.) with
+  comprehensive tests.
+- History modal with search, filters, pagination, and bulk action menu.
+- Settings modal with live preview of changes and import/export.
+
+### Security
+
+- All history and settings stored locally in IndexedDB; no data leaves the browser.
+- Retention policy respects favourite protection; never auto-deletes favourites.
+- Settings import validates and filters keys; ignores unknown fields.
 
 ## [0.3.0] — 2026-12-16
 

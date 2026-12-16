@@ -11,14 +11,16 @@ available.
 
 ## Current status
 
-**Phase 1A is complete. Phase 1B structured presets and scanning are implemented; history is not yet
-available.**
+**Phase 1A, 1B, and 1C are complete. Phase 2 (OmniQR Secure) is next.**
 
 - Enter text or a URL and get a live, standards-compliant QR code.
 - Build Wi-Fi, contact, email, SMS, phone, location, and calendar payloads through validated forms.
   They produce ordinary scanner-readable QR content, not a private OmniQR format.
 - Scan QR codes from uploaded images, the clipboard, or a live camera feed — all locally in the
   browser.
+- Browse, search, filter, tag, and bulk-manage a local history of generated and scanned codes.
+- Configure defaults for theme, error correction, export size/format, and history retention.
+- Import/export settings and history as JSON.
 - Inspect the exact encoded payload before exporting.
 - Choose error correction from L, M, Q, or H.
 - Download a PNG at 512, 1024, or 2048 px.
@@ -30,8 +32,8 @@ available.**
 
 ### Not implemented yet
 
-History, settings, PDF export, passwords/encryption, artistic codes, image encoding, colour codes,
-animated transfer, and large-file transfer are **not** available. They are planned and documented in
+PDF export, passwords/encryption, artistic codes, image encoding, colour codes, animated transfer,
+and large-file transfer are **not** available. They are planned and documented in
 [ROADMAP.md](ROADMAP.md), not mocked in the interface.
 
 > **Naming note:** OmniQR is a working name. Unrelated commercial products use the same name
@@ -59,7 +61,7 @@ npm run check
 ```
 
 This runs formatting checks, ESLint, TypeScript checks, unit and integration tests, and a
-production build. The current suite is 63 automated tests: 42 in the core package and 21 in the web
+production build. The current suite is 91 automated tests: 70 in the core package and 21 in the web
 application. Exported PNGs for both a plain link and a Wi-Fi preset were additionally decoded with
 OpenCV's independent QR detector in a real browser session; these are one-off manual checks, not yet
 CI tests. Individual commands:

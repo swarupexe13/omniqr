@@ -41,11 +41,11 @@ one stable.
 
 ### 1C — Local library and settings
 
-- [ ] Local history with IndexedDB
-- [ ] Search, filters, tags, favourites, and bulk actions
-- [ ] Privacy-preserving retention controls
-- [ ] Settings for theme, defaults, and export preferences
-- [ ] Import/export of non-sensitive settings
+- [x] Local history with IndexedDB
+- [x] Search, filters, tags, favourites, and bulk actions
+- [x] Privacy-preserving retention controls
+- [x] Settings for theme, defaults, and export preferences
+- [x] Import/export of non-sensitive settings
 - [ ] Accessibility and cross-browser test pass
 
 ## Phase 2 — OmniQR Secure
