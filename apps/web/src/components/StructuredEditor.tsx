@@ -7,6 +7,7 @@ import {
   buildEvent,
   buildLocation,
   buildPhone,
+  buildSecure,
   buildSms,
   buildWifi,
   INITIAL_CONTACT,
@@ -15,6 +16,7 @@ import {
   INITIAL_LOCATION,
   INITIAL_PHONE,
   INITIAL_SMS,
+  INITIAL_SECURE,
   INITIAL_WIFI,
   type PresetResult,
   type StructuredMode,
@@ -119,6 +121,30 @@ function usePresetForm<T extends object>(
   }
 
   return { values, payload, error, update };
+}
+
+function useAsyncPresetForm<T extends object>(
+  initial: T,
+  build: (values: T) => Promise<PresetResult>,
+  onPayloadChange: (payload: string, error: string | null) => void,
+) {
+  const [values, setValues] = useState<T>(initial);
+  const [payload, setPayload] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function update(patch: Partial<T>) {
+    const next = { ...values, ...patch };
+    setLoading(true);
+    const result = await build(next);
+    setValues(next);
+    setPayload(result.payload);
+    setError(result.error);
+    setLoading(false);
+    onPayloadChange(result.payload, result.error);
+  }
+
+  return { values, payload, error, loading, update };
 }
 
 interface FormProps {
@@ -563,6 +589,109 @@ function EventForm({ onPayloadChange }: FormProps) {
   );
 }
 
+function SecureForm({ onPayloadChange }: FormProps) {
+  const { values, payload, error, loading, update } = useAsyncPresetForm(
+    INITIAL_SECURE,
+    buildSecure,
+    onPayloadChange,
+  );
+
+  return (
+    <PresetShell
+      payload={payload}
+      error={error}
+      note="This payload is encrypted with AES-256-GCM and Argon2id. Only someone with the password can decrypt it. The password is never stored in the QR code."
+    >
+      <Field id="secure-payload" label="Content to encrypt" required className="sm:col-span-2">
+        <textarea
+          id="secure-payload"
+          value={values.payload}
+          onChange={(event) => update({ payload: event.target.value })}
+          rows={3}
+          autoComplete="off"
+          spellCheck={false}
+          aria-required="true"
+          placeholder="Enter the secret content to encrypt…"
+          className={textareaClass}
+        />
+      </Field>
+
+      <Field id="secure-password" label="Password" required className="sm:col-span-2">
+        <div className="relative">
+          <input
+            id="secure-password"
+            type="password"
+            value={values.password}
+            onChange={(event) => update({ password: event.target.value })}
+            autoComplete="off"
+            spellCheck={false}
+            aria-required="true"
+            placeholder="Enter a strong password"
+            className={inputClass}
+            disabled={loading}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              const input = document.getElementById('secure-password') as HTMLInputElement;
+              if (input) input.type = input.type === 'password' ? 'text' : 'password';
+            }}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
+            aria-label="Toggle password visibility"
+            disabled={loading}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="size-4"
+            >
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </button>
+        </div>
+      </Field>
+
+      <Field id="secure-confirm" label="Confirm password" required className="sm:col-span-2">
+        <input
+          id="secure-confirm"
+          type="password"
+          value={values.confirmPassword}
+          onChange={(event) => update({ confirmPassword: event.target.value })}
+          autoComplete="off"
+          spellCheck={false}
+          aria-required="true"
+          placeholder="Re-enter the password"
+          className={inputClass}
+          disabled={loading}
+        />
+      </Field>
+
+      {loading && (
+        <div className="sm:col-span-2 flex items-center gap-2 text-[12px] text-ink-muted">
+          <svg
+            className="animate-spin size-4 text-clay"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
+            <path d="M12 2a10 10 0 0 1 10 10" strokeOpacity="1" />
+          </svg>
+          <span>Encrypting…</span>
+        </div>
+      )}
+    </PresetShell>
+  );
+}
+
 interface StructuredEditorProps {
   readonly mode: StructuredMode;
   readonly onPayloadChange: (payload: string, error: string | null) => void;
@@ -584,5 +713,7 @@ export function StructuredEditor({ mode, onPayloadChange }: StructuredEditorProp
       return <LocationForm onPayloadChange={onPayloadChange} />;
     case 'event':
       return <EventForm onPayloadChange={onPayloadChange} />;
+    case 'secure':
+      return <SecureForm onPayloadChange={onPayloadChange} />;
   }
 }

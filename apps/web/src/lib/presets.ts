@@ -6,11 +6,13 @@ import {
   buildPhonePayload,
   buildSmsPayload,
   buildWifiPayload,
+  encryptString,
   OmniQrError,
   type WifiSecurity,
 } from '@omniqr/core';
 
-export type StructuredMode = 'wifi' | 'contact' | 'email' | 'sms' | 'phone' | 'location' | 'event';
+export type StructuredMode =
+  'wifi' | 'contact' | 'email' | 'sms' | 'phone' | 'location' | 'event' | 'secure';
 export type ContentMode = 'text' | StructuredMode;
 
 export interface ContentModeDefinition {
@@ -27,6 +29,7 @@ export const CONTENT_MODES: readonly ContentModeDefinition[] = [
   { id: 'phone', label: 'Phone' },
   { id: 'location', label: 'Place' },
   { id: 'event', label: 'Event' },
+  { id: 'secure', label: 'Secure' },
 ];
 
 export const MODE_STATUS: Readonly<Record<StructuredMode, string>> = {
@@ -37,6 +40,7 @@ export const MODE_STATUS: Readonly<Record<StructuredMode, string>> = {
   phone: 'Phone link',
   location: 'Location link',
   event: 'Calendar event · iCalendar',
+  secure: 'Encrypted payload · OmniQR Secure',
 };
 
 export interface PresetResult {
@@ -193,4 +197,30 @@ export function buildEvent(values: EventValues): PresetResult {
       description: values.description,
     }),
   );
+}
+
+export interface SecureValues {
+  readonly payload: string;
+  readonly password: string;
+  readonly confirmPassword: string;
+}
+
+export const INITIAL_SECURE: SecureValues = {
+  payload: '',
+  password: '',
+  confirmPassword: '',
+};
+
+export async function buildSecure(values: SecureValues): Promise<PresetResult> {
+  if (values.payload.trim().length === 0) return INCOMPLETE;
+  if (values.password.length === 0) return INCOMPLETE;
+  if (values.password !== values.confirmPassword) {
+    return { payload: '', error: 'Passwords do not match' };
+  }
+  try {
+    const encrypted = await encryptString(values.payload, values.password);
+    return { payload: encrypted, error: null };
+  } catch {
+    return { payload: '', error: 'Encryption failed. Try again.' };
+  }
 }
