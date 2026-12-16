@@ -1,6 +1,6 @@
 {
   "name": "@omniqr/web",
-  "version": "0.5.0",
+  "version": "0.7.0",
   "private": true,
   "description": "The local-first OmniQR web application.",
   "license": "Apache-2.0",
@@ -16,7 +16,7 @@
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.2",
     "@fontsource-variable/instrument-sans": "^5.3.1",
-    "@omniqr/core": "0.5.0",
+    "@omniqr/core": "0.7.0",
     "clsx": "^2.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -1,6 +1,6 @@
 {
   "name": "omniqr",
-  "version": "0.5.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "Any data. One visual language.",

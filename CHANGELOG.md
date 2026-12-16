@@ -16,6 +16,28 @@ package release.
 - Colour codes and multi-frame encodings.
 - CLI and SDK packages.
 
+## [0.7.0] — 2026-12-16
+
+### Added
+
+- OmniQR Binary: universal binary support for encoding arbitrary files into one or more QR codes.
+- Versioned framed payload format (`omniqrsec:`-style `OMQB` magic prefix, v1 envelope) with per-chunk framing.
+- Streaming compression/decompression using browser's CompressionStream/DecompressionStream.
+- Chunked payload splitting with per-chunk SHA-256 integrity verification and file-level integrity check.
+- Binary encode primitive: `encodeFileToQrMatrices()` converts any file into one or more QR matrices.
+- Binary decode primitive: `decodeFrameFromText()` recovers a frame from a QR-decoded string; `reassembleChunks()` rebuilds the original file.
+- Web-safe base64url encoding/decoding for QR-compatible text representation.
+- File metadata (name, size, type, last modified) embedded in first chunk.
+- Core tests for frame serialization, chunking, reassembly, tamper detection, and multi-file scenarios.
+
+### Security
+
+- All encoding/decoding happens locally in the browser; no file data is transmitted.
+- File integrity verified via SHA-256 at both chunk and file level.
+- Tampered chunks are detected and rejected.
+- File size capped at 100 MB (configurable) to prevent memory exhaustion.
+- Chunk count capped at 1000 to prevent excessive QR codes.
+
 ## [0.6.0] — 2026-12-16
 
 ### Added

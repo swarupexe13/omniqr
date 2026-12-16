@@ -4,11 +4,13 @@
 
 | Version | Status                                       |
 | ------- | -------------------------------------------- |
-| 0.5.x   | Initial development; security fixes accepted |
-| 0.4.x   | Superseded; upgrade to 0.5.x                 |
-| 0.3.x   | Superseded; upgrade to 0.5.x                 |
-| 0.2.x   | Superseded; upgrade to 0.5.x                 |
-| 0.1.x   | Superseded; upgrade to 0.5.x                 |
+| 0.7.x   | Initial development; security fixes accepted |
+| 0.6.x   | Superseded; upgrade to 0.7.x                 |
+| 0.5.x   | Superseded; upgrade to 0.7.x                 |
+| 0.4.x   | Superseded; upgrade to 0.7.x                 |
+| 0.3.x   | Superseded; upgrade to 0.7.x                 |
+| 0.2.x   | Superseded; upgrade to 0.7.x                 |
+| 0.1.x   | Superseded; upgrade to 0.7.x                 |
 
 No version has received an independent security audit. Do not describe OmniQR as audited.
 
@@ -41,6 +43,7 @@ Current security-relevant areas include:
 - AES-256-GCM authenticated encryption with Argon2id key derivation (OmniQR Secure).
 - Encrypted payload format validation, wrong-password detection, tamper evidence.
 - Image compositing (canvas-based artistic QR generation with embedded imagery).
+- Binary file chunking, framing, and integrity verification (SHA-256) for multi-code QR encoding.
 - Dependency integrity.
 - Browser-only data handling and absence of accidental uploads.
 - Future archives and network transfer.

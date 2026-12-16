@@ -58,6 +58,25 @@ export {
 } from './render';
 export { rasterizeQr, type QrRaster } from './raster';
 export {
+  base64urlDecode,
+  base64urlEncode,
+  BinaryError,
+  chunkFile,
+  decodeFrameFromText,
+  deserializeFrame,
+  encodeFileToQrMatrices,
+  maxPayloadBytesPerChunk,
+  reassembleChunks,
+  serializeFrame,
+  sha256,
+  DEFAULT_BINARY_OPTIONS,
+  type BinaryDecodeResult,
+  type BinaryEncodeOptions,
+  type ChunkFrame,
+  type FileMetadata,
+  type FrameHeader,
+} from './binary';
+export {
   calculateImageMask,
   DEFAULT_IMAGE_CONFIG,
   generateArtisticQr,

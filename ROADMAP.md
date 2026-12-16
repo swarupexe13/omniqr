@@ -74,10 +74,10 @@ It will not be labelled production-ready without reproducible evidence.
 
 ## Phase 4 — Universal binary support
 
-- [ ] Arbitrary file streams with bounded memory
-- [ ] Metadata and filename preservation
-- [ ] Streaming compression and decompression limits
-- [ ] Integrity verification
+- [x] Arbitrary file streams with bounded memory
+- [x] Metadata and filename preservation
+- [x] Streaming compression and decompression limits
+- [x] Integrity verification
 - [ ] ImageVault research for lossless digital image containers
 - [ ] Multi-file and folder support with safe path handling
 
