@@ -8,10 +8,17 @@ package release.
 
 ## [Unreleased]
 
+### Added
+
+- Image-sequence export: the Frames tab can download the whole frame sequence as a ZIP of PNG
+  frames (`buildFramesZip`), ready for any animation or GIF tool. The raster-to-PNG step is
+  injectable, so the ZIP assembly is fully tested without a canvas.
+
 ### Planned
 
 - JPEG and perspective transform testing.
 - PNG bulk generation in the web app (SVG-only for now).
+- Animated-file export (APNG/GIF) once a codec and playback verification path exist.
 
 ## [0.12.0] — 2026-12-16
 

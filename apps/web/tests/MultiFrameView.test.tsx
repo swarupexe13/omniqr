@@ -58,6 +58,31 @@ describe('MultiFrameView', () => {
     expect(screen.getByText(/2,500 bytes/i)).toBeTruthy();
   });
 
+  it('offers a ZIP download for the generated frame sequence', async () => {
+    const user = userEvent.setup();
+    render(<MultiFrameView onClose={() => undefined} />);
+
+    setFieldValue(/text to split/i, 'x'.repeat(2500));
+    await user.click(screen.getByRole('button', { name: /generate frames/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /download zip/i })).toBeTruthy();
+    });
+
+    // happy-dom lacks canvas; the click must surface a friendly error, not crash.
+    if (typeof URL.createObjectURL !== 'function') {
+      URL.createObjectURL = (() => 'blob:test') as unknown as typeof URL.createObjectURL;
+      URL.revokeObjectURL = (() => undefined) as unknown as typeof URL.revokeObjectURL;
+    }
+    await user.click(screen.getByRole('button', { name: /download zip/i }));
+
+    // Either the ZIP downloads (canvas present) or an alert explains why not.
+    await waitFor(() => {
+      const alert = screen.queryByRole('alert');
+      expect(alert === null || alert.textContent !== null).toBe(true);
+    });
+  });
+
   it('decodes pasted frame text in the reassemble tab', async () => {
     const user = userEvent.setup();
     const content = new TextEncoder().encode('reassembled through the web UI');

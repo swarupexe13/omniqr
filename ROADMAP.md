@@ -93,7 +93,8 @@ It will not be labelled production-ready without reproducible evidence.
 - [x] Fountain/erasure-code evaluation including RaptorQ/RFC 6330
       (`docs/research/phase-5-fountain-codes.md`; decision: keep XOR parity for v1, revisit at
       Phase 6)
-- [ ] Animation and image-sequence exports
+- [x] Image-sequence export (Frames tab: ZIP of PNG frames, ready for any animation tool)
+- [ ] Animated-file export (APNG/GIF — needs a codec decision and playback verification)
 - [ ] Cross-device decoding benchmarks
 
 ## Phase 6 — Large-file transfer

@@ -10,6 +10,7 @@ import { useState } from 'react';
 
 import { downloadBytes, downloadQrSvg } from '../lib/download';
 import { formatNumber } from '../lib/format';
+import { buildFramesZip } from '../lib/framesZip';
 import { QrArtwork } from './QrArtwork';
 import { AlertIcon, CheckIcon, CopyIcon, DownloadIcon } from './icons';
 
@@ -55,6 +56,8 @@ export function MultiFrameView({ onClose }: MultiFrameViewProps) {
   const [encodeError, setEncodeError] = useState<string | null>(null);
   const [encodeBusy, setEncodeBusy] = useState(false);
   const [frameTextCopied, setFrameTextCopied] = useState(false);
+  const [zipBusy, setZipBusy] = useState(false);
+  const [zipError, setZipError] = useState<string | null>(null);
 
   // Decode state
   const [frameText, setFrameText] = useState('');
@@ -130,6 +133,22 @@ export function MultiFrameView({ onClose }: MultiFrameViewProps) {
     if (!encodeResult) return;
     await navigator.clipboard.writeText(encodeResult.frameStrings.join('\n'));
     setFrameTextCopied(true);
+  }
+
+  async function downloadFramesZip(): Promise<void> {
+    if (!encodeResult) return;
+    setZipError(null);
+    setZipBusy(true);
+    try {
+      const zip = await buildFramesZip(encodeResult.matrices, { targetSize: 1024 });
+      downloadBytes(zip, 'omniqr-frames.zip', 'application/zip');
+    } catch (error: unknown) {
+      setZipError(
+        error instanceof Error ? error.message : 'The frame archive could not be created.',
+      );
+    } finally {
+      setZipBusy(false);
+    }
   }
 
   async function copyDecodedText(): Promise<void> {
@@ -260,8 +279,17 @@ export function MultiFrameView({ onClose }: MultiFrameViewProps) {
                 <span>{formatNumber(encodeResult.totalPayloadBytes)} bytes</span>
                 <button
                   type="button"
+                  onClick={() => void downloadFramesZip()}
+                  disabled={zipBusy}
+                  className="ml-auto inline-flex items-center gap-1.5 border border-line px-2.5 py-1 font-mono text-[10px] uppercase hover:border-ink/40 hover:text-ink disabled:opacity-40"
+                >
+                  <DownloadIcon className="size-3.5" />
+                  {zipBusy ? 'Zipping…' : 'Download ZIP'}
+                </button>
+                <button
+                  type="button"
                   onClick={() => void copyFrameText()}
-                  className="ml-auto inline-flex items-center gap-1.5 border border-line px-2.5 py-1 font-mono text-[10px] uppercase hover:border-ink/40 hover:text-ink"
+                  className="inline-flex items-center gap-1.5 border border-line px-2.5 py-1 font-mono text-[10px] uppercase hover:border-ink/40 hover:text-ink"
                 >
                   {frameTextCopied ? (
                     <CheckIcon className="size-3.5" />
@@ -271,6 +299,13 @@ export function MultiFrameView({ onClose }: MultiFrameViewProps) {
                   {frameTextCopied ? 'Copied' : 'Copy frame text'}
                 </button>
               </div>
+
+              {zipError !== null && (
+                <p role="alert" className="flex items-start gap-2 text-[12.5px] text-[#e6a58f]">
+                  <AlertIcon className="mt-0.5 size-4 shrink-0" />
+                  {zipError}
+                </p>
+              )}
 
               <ul className="grid gap-4 sm:grid-cols-2">
                 {encodeResult.matrices.map((matrix, index) => {
