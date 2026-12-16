@@ -80,6 +80,13 @@ node packages/cli/dist/cli.js encode "https://example.com" --format png --ec H -
 
 # Decode the first QR code in a PNG image
 node packages/cli/dist/cli.js decode qr.png
+
+# Split text into multiple QR frames (with parity recovery codes)
+node packages/cli/dist/cli.js frames encode "large payload…" --out-dir frames --parity 2
+node packages/cli/dist/cli.js frames decode frames/frames.txt
+
+# Bulk-generate one QR code per CSV row
+node packages/cli/dist/cli.js bulk links.csv --out-dir codes --column 0 --name-column 1
 ```
 
 ## Validation

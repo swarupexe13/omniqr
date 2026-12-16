@@ -104,14 +104,15 @@ It will not be labelled production-ready without reproducible evidence.
 
 ## Phase 7 — Ecosystem
 
-- [x] CLI (v1: `encode` to SVG/PNG and `decode` from PNG, fully local; further commands planned)
+- [x] CLI (`encode`/`decode`, `frames encode`/`decode` with parity recovery, `bulk` from CSV —
+      fully local)
 - [x] Versioned protocol docs (multi-frame `OMQM` v1 and binary `OMQB` v1 specifications)
 - [ ] Developer API docs and published package interfaces
 - [ ] TypeScript SDK and WebAssembly package
 - [ ] PWA/offline installation
 - [ ] Self-hosted deployment and Docker image
 - [ ] Optional desktop and mobile shells
-- [ ] Bulk generation from CSV
+- [x] Bulk generation from CSV (CLI `bulk` command with column/name options and code limits)
 - [ ] Optional dynamic/editable QR service
 
 ## Phase 8 — Long-term research

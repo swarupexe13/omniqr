@@ -8,8 +8,21 @@ package release.
 
 ## [Unreleased]
 
+### Planned
+
+- Web UI for CSV bulk generation.
+- JPEG and perspective transform testing.
+
+## [0.11.0] — 2026-12-16
+
 ### Added
 
+- CLI `frames encode`/`frames decode`: split payloads into multi-frame QR files with parity
+  recovery, plus a `frames.txt` manifest; decode restores text or binary payloads and reports
+  parity-recovered frames.
+- CLI `bulk`: generate one QR code per CSV row (RFC 4180-style parser with quoted fields), with
+  `--column`, `--name-column`, `--header`, and a bounded `--max-codes` (default 500); file names
+  from CSV are sanitised and de-duplicated.
 - Versioned protocol specifications written from the implementation: multi-frame `OMQM` v1 and
   binary `OMQB` v1 (`docs/specifications/`), including validation rules, capacity bounds, and
   known limits.
@@ -18,11 +31,6 @@ package release.
 - Automated accessibility audit (axe-core, WCAG A/AA) over the main application and both transfer
   modals; ESLint is now completely clean.
 - Git tags and GitHub Releases for v0.8.0, v0.9.0, and v0.10.0; repository description and topics.
-
-### Planned
-
-- CLI commands beyond encode/decode (payload presets, multi-frame, batch mode).
-- JPEG and perspective transform testing.
 
 ## [0.10.0] — 2026-12-16
 

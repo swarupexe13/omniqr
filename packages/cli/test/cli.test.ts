@@ -117,6 +117,110 @@ describe('cli.ts', () => {
     expect(stderr).toMatch(/Invalid --size/);
   });
 
+  it('frames encode writes frame files and a manifest, then decode restores the payload', async () => {
+    const outDir = join(workDir, 'frames-out');
+    const code = await main([
+      'frames',
+      'encode',
+      'https://example.com/cli-frames',
+      '--out-dir',
+      outDir,
+      '--parity',
+      '2',
+    ]);
+    expect(code).toBe(0);
+    expect(stderr).toMatch(/3 frames \(1 data \+ 2 parity\)/);
+
+    const { readFile } = await import('node:fs/promises');
+    const manifest = await readFile(join(outDir, 'frames.txt'), 'utf8');
+    expect(manifest.trim().split('\n')).toHaveLength(3);
+
+    stdout = '';
+    expect(await main(['frames', 'decode', join(outDir, 'frames.txt')])).toBe(0);
+    expect(stdout).toBe('https://example.com/cli-frames\n');
+  });
+
+  it('frames decode recovers a dropped frame and reports it', async () => {
+    const outDir = join(workDir, 'frames-loss');
+    expect(await main(['frames', 'encode', 'z'.repeat(2500), '--out-dir', outDir])).toBe(0);
+
+    const { readFile, writeFile } = await import('node:fs/promises');
+    const lines = (await readFile(join(outDir, 'frames.txt'), 'utf8')).trim().split('\n');
+    const withoutFirst = lines.filter((_, index) => index !== 0);
+    const partial = join(workDir, 'partial.txt');
+    await writeFile(partial, withoutFirst.join('\n'), 'utf8');
+
+    stdout = '';
+    stderr = '';
+    expect(await main(['frames', 'decode', partial])).toBe(0);
+    expect(stdout).toBe(`${'z'.repeat(2500)}\n`);
+    expect(stderr).toMatch(/Recovered 1 frame\(s\) from parity/);
+  });
+
+  it('frames encode rejects a missing out-dir and bad parity', async () => {
+    expect(await main(['frames', 'encode', 'x'])).toBe(1);
+    expect(stderr).toMatch(/Missing --out-dir/);
+
+    expect(await main(['frames', 'encode', 'x', '--out-dir', workDir, '--parity', '9'])).toBe(1);
+    expect(stderr).toMatch(/Invalid --parity/);
+  });
+
+  it('bulk generates one code per CSV row', async () => {
+    const csvFile = join(workDir, 'links.csv');
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(csvFile, 'https://example.com/bulk-1\nhttps://example.com/bulk-2\n', 'utf8');
+
+    const outDir = join(workDir, 'bulk-out');
+    expect(await main(['bulk', csvFile, '--out-dir', outDir])).toBe(0);
+    expect(stderr).toMatch(/Wrote 2 codes/);
+
+    const { readdir } = await import('node:fs/promises');
+    const files = await readdir(outDir);
+    expect(files).toContain('code-001.svg');
+    expect(files).toContain('code-002.svg');
+  });
+
+  it('bulk honours --header, --column, and --name-column', async () => {
+    const csvFile = join(workDir, 'named.csv');
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(
+      csvFile,
+      'title,url\nMenu,https://example.com/menu\nTicket,https://example.com/ticket\n',
+      'utf8',
+    );
+
+    const outDir = join(workDir, 'named-out');
+    expect(
+      await main([
+        'bulk',
+        csvFile,
+        '--out-dir',
+        outDir,
+        '--header',
+        '--column',
+        '1',
+        '--name-column',
+        '0',
+      ]),
+    ).toBe(0);
+
+    const { readdir } = await import('node:fs/promises');
+    const files = await readdir(outDir);
+    expect(files).toContain('Menu.svg');
+    expect(files).toContain('Ticket.svg');
+  });
+
+  it('bulk fails clearly for a missing file and for empty payloads', async () => {
+    expect(await main(['bulk', join(workDir, 'nope.csv'), '--out-dir', workDir])).toBe(1);
+    expect(stderr).toMatch(/Could not read CSV file/);
+
+    const csvFile = join(workDir, 'empty.csv');
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(csvFile, ',\n,\n', 'utf8');
+    expect(await main(['bulk', csvFile, '--out-dir', workDir])).toBe(1);
+    expect(stderr).toMatch(/No payloads found/i);
+  });
+
   it('honours the error correction flag end to end', async () => {
     const outFile = join(workDir, 'ec-h.png');
     expect(
