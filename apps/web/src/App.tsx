@@ -15,12 +15,16 @@ import { QrArtwork } from './components/QrArtwork';
 import { PreviewPlaceholder } from './components/PreviewPlaceholder';
 import { StructuredEditor } from './components/StructuredEditor';
 import { ScanView } from './components/ScanView';
+import { HistoryView } from './components/HistoryView';
+import { SettingsView } from './components/SettingsView';
 import {
   ArrowUpRightIcon,
   AlertIcon,
   DownloadIcon,
   GitHubIcon,
   ScanIcon,
+  FolderIcon,
+  GearIcon,
 } from './components/icons';
 import { detectInput } from './lib/classify';
 import { cn } from './lib/cn';
@@ -83,6 +87,8 @@ export function App() {
   const [exportFormat, setExportFormat] = useState<ExportFormat | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const payload = mode === 'text' ? text : structuredPayload;
 
@@ -164,6 +170,13 @@ export function App() {
     setExportError(null);
   }
 
+  function handleHistoryUse(entry: import('@omniqr/core').HistoryEntry) {
+    setText(entry.payload);
+    setMode('text');
+    setHistoryOpen(false);
+    setExportError(null);
+  }
+
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-line">
@@ -186,6 +199,23 @@ export function App() {
             >
               <ScanIcon className="size-3.5" />
               <span className="font-mono text-[10.5px] uppercase">Scan</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setHistoryOpen(true)}
+              className="hidden h-9 items-center gap-2 border border-line px-3 text-[12px] text-ink-muted hover:border-ink/40 hover:text-ink hover:bg-surface sm:inline-flex"
+              aria-label="View history"
+            >
+              <FolderIcon className="size-3.5" />
+              <span className="font-mono text-[10.5px] uppercase">History</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="hidden h-9 items-center gap-2 border border-line px-3 text-[12px] text-ink-muted hover:border-ink/40 hover:text-ink hover:bg-surface sm:inline-flex"
+              aria-label="Settings"
+            >
+              <GearIcon className="size-3.5" />
             </button>
             <a
               href={REPOSITORY_URL}
@@ -597,6 +627,28 @@ export function App() {
           aria-labelledby="scan-title"
         >
           <ScanView onPayloadDecoded={handleScanResult} onClose={() => setScanOpen(false)} />
+        </div>
+      )}
+
+      {historyOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="history-title"
+        >
+          <HistoryView onClose={() => setHistoryOpen(false)} onUseEntry={handleHistoryUse} />
+        </div>
+      )}
+
+      {settingsOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="settings-title"
+        >
+          <SettingsView onClose={() => setSettingsOpen(false)} />
         </div>
       )}
     </div>
