@@ -10,11 +10,34 @@ package release.
 
 ### Planned
 
-- Image and camera scanning, local history, and settings.
-- PDF export.
+- Local history with IndexedDB, settings, and PDF export.
 - Authenticated encryption for OmniQR Secure.
 - Artistic, image-based, colour, and multi-frame encodings.
 - CLI and SDK packages.
+
+## [0.3.0] — 2026-12-16
+
+### Added
+
+- QR code scanning from uploaded images (PNG, JPEG, WebP, GIF, BMP up to 20 MB).
+- QR code scanning from clipboard images.
+- Live camera scanning with rear/environment camera preference.
+- Safe decoded-content presentation: payload schema detection (link, Wi-Fi, contact, event, email,
+  SMS, phone, location, text) with raw text display and copy button.
+- Core decode primitive (`decodeClassicQr`) with independent jsQR decoder, inversion support,
+  and input validation.
+- Web scan adapters (`decodeImageFile`, `decodeVideoFrame`) with pixel scaling and canvas reuse.
+- Scan modal with accessible mode selector (file, clipboard, camera), loading states, and error
+  messages that never leak field values.
+- Core tests for decode round-trips, inversion, blank images, and dimension validation.
+- Web tests for scan view components (pending — integration tests for full flows).
+
+### Security
+
+- All scanning happens locally in the browser; no image is uploaded or leaves the device.
+- Decoded content is never auto-opened, executed, or sent anywhere.
+- Camera permission is explicitly requested; fallback to image upload is always available.
+- Error messages for camera/clipboard failures are generic and do not leak system details.
 
 ## [0.2.0] — 2026-12-16
 

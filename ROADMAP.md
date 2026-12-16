@@ -33,10 +33,10 @@ one stable.
 
 - [x] Wi-Fi, contact/vCard, email, SMS, telephone, calendar, and location presets
 - [x] Structured-input validation
-- [ ] Uploaded-image QR decoding
-- [ ] Clipboard and drag-and-drop images
-- [ ] Live camera scanning where the browser supports it
-- [ ] Safe decoded-content presentation and URL confirmation
+- [x] Uploaded-image QR decoding
+- [x] Clipboard and drag-and-drop images
+- [x] Live camera scanning where the browser supports it
+- [x] Safe decoded-content presentation and URL confirmation
 - [ ] PDF export
 
 ### 1C — Local library and settings

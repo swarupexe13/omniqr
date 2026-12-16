@@ -4,8 +4,9 @@
 
 | Version | Status                                       |
 | ------- | -------------------------------------------- |
-| 0.2.x   | Initial development; security fixes accepted |
-| 0.1.x   | Superseded; upgrade to 0.2.x                 |
+| 0.3.x   | Initial development; security fixes accepted |
+| 0.2.x   | Superseded; upgrade to 0.3.x                 |
+| 0.1.x   | Superseded; upgrade to 0.3.x                 |
 
 No version has received an independent security audit. Do not describe OmniQR as audited.
 
@@ -31,10 +32,11 @@ Current security-relevant areas include:
 - Structured payload construction and escaping (Wi-Fi, vCard, iCalendar, mailto, SMS, phone, geo).
 - SVG generation and escaping.
 - PNG raster generation.
+- QR decoding via independent `jsQR` on RGBA pixels; inversion support; input validation.
+- Scan image/frame scaling and canvas reuse; camera permission handling; clipboard image reading.
 - Dependency integrity.
 - Browser-only data handling and absence of accidental uploads.
-- Future encrypted payloads, password handling, scanning, local history, image decoding, archives,
-  and network transfer.
+- Future encrypted payloads, password handling, local history, archives, and network transfer.
 
 Classic QR codes are not encrypted. Anyone who can see the code can read its content. Structured
 presets such as Wi-Fi and vCard are also plain text: a Wi-Fi password or contact details encoded in
@@ -47,6 +49,8 @@ a reviewed password-based key derivation function will be required. No such feat
 ## Current privacy properties
 
 - The application does not send entered content to a server.
+- Scanning (uploaded images, clipboard, camera) happens entirely in the browser tab; no image,
+  frame, or decoded payload leaves the device.
 - No analytics or account system is included.
 - Export metadata is deliberately free of the encoded payload.
 - The app requires no runtime secret or API key.
