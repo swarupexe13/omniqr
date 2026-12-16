@@ -40,6 +40,32 @@ export {
 } from './render';
 export { rasterizeQr, type QrRaster } from './raster';
 export {
+  addHistoryEntry,
+  applyRetentionPolicy,
+  bulkAddTags,
+  bulkDeleteHistory,
+  bulkRemoveTags,
+  bulkUpdateFavourite,
+  clearAllHistory,
+  countHistory,
+  DEFAULT_SETTINGS,
+  deleteHistoryEntry,
+  exportHistory,
+  getAllTags,
+  getHistoryEntry,
+  getSettings,
+  importHistory,
+  openDbForTest,
+  queryHistory,
+  resetSettings,
+  saveSettings,
+  updateHistoryEntry,
+  type AppSettings,
+  type HistoryEntry,
+  type HistoryQuery,
+  type ImportResult,
+} from './storage';
+export {
   ERROR_CORRECTION_LEVELS,
   ERROR_CORRECTION_RECOVERY,
   type ErrorCorrectionLevel,
