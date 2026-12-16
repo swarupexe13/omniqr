@@ -87,7 +87,7 @@ npm run check
 ```
 
 This runs formatting checks, ESLint, TypeScript checks, unit and integration tests, and a
-production build. The current suite is 193 automated tests: 136 in the core package, 35 in the web
+production build. The current suite is 206 automated tests: 149 in the core package, 35 in the web
 application, and 22 in the CLI package. Exported PNGs for both a plain link and a Wi-Fi preset were additionally decoded with
 OpenCV's independent QR detector in a real browser session; these are one-off manual checks, not yet
 CI tests. Individual commands:

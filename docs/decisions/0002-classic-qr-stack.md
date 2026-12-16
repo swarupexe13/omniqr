@@ -43,3 +43,10 @@ change must not alter Classic QR payload compatibility.
 - Physical-device and print testing are still required; a successful jsQR test is not proof that
   every camera, printer, or material works.
 - Colour and artistic modes must not assume that standard QR tests cover their custom decoding.
+
+## Update (2026-12-16): second independent decoder
+
+`zxing-wasm` (`3.x`, MIT) was added as a test-only devDependency of `@omniqr/core` and is used to
+cross-verify generated codes in `test/decoders.test.ts`. It never ships in the core API or the web
+bundle. This anticipates the "cross-implementation tests" option noted above: agreement between
+jsQR and zxing is now required for every generated code used in verification tests.

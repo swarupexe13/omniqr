@@ -8,9 +8,18 @@ package release.
 
 ## [Unreleased]
 
+### Added
+
+- Readability assessment: measured survival boundaries for Classic QR codes under resize, blur,
+  binarisation, inversion, cropping, and brightness shifts, decoded with the independent jsQR
+  decoder (`packages/core/test/readability.test.ts`).
+- Cross-decoder verification: every generated code used in verification tests must be recovered
+  exactly by both jsQR and zxing-wasm (new test-only devDependency, MIT).
+
 ### Planned
 
 - CLI commands beyond encode/decode (payload presets, multi-frame, batch mode).
+- JPEG and perspective transform testing.
 
 ## [0.9.0] — 2026-12-16
 

@@ -62,8 +62,10 @@ one stable.
 ## Phase 3 — OmniQR Canvas
 
 - [x] Artistic QR generation with user imagery (core algorithm + UI form)
-- [ ] Readability assessment across independent decoders
-- [ ] Transform testing (resize, JPEG, blur, perspective, cropping)
+- [x] Readability assessment across independent decoders (jsQR + zxing-wasm cross-verification)
+- [x] Transform testing: resize, blur, threshold, inversion, cropping, brightness (measured
+      survival boundaries recorded in `packages/core/test/readability.test.ts`)
+- [ ] Transform testing: JPEG and perspective distortion (needs codec/camera simulation support)
 - [ ] CPU-first image integration
 - [ ] Experimental invisible-image encoding research
 - [ ] Dedicated decoder for any custom image format
