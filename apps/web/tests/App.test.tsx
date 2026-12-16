@@ -79,4 +79,66 @@ describe('App', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(true);
     expect(screen.getByRole('button', { name: /switch to light mode/i })).toBeTruthy();
   });
+
+  it('builds a standard Wi-Fi code from the preset form', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole('radio', { name: /^wi-fi$/i }));
+    expect(screen.getByText('Waiting for details')).toBeTruthy();
+
+    await user.type(screen.getByLabelText(/network name/i), 'Cafe Guest');
+    await user.type(screen.getByLabelText(/password/i), 'secret123');
+
+    expect(screen.getByRole('img', { name: /generated qr code preview/i })).toBeTruthy();
+    expect(screen.getByText(/Wi-Fi join code/)).toBeTruthy();
+    expect(getPngButton().disabled).toBe(false);
+
+    await user.click(screen.getByText(/view encoded payload/i));
+    expect(screen.getByText('WIFI:T:WPA;S:Cafe Guest;P:secret123;;')).toBeTruthy();
+  });
+
+  it('shows a safe validation message for an invalid contact email', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole('radio', { name: /^contact$/i }));
+    await user.type(screen.getByLabelText(/first name/i), 'Ada');
+    await user.type(screen.getByRole('textbox', { name: /^email$/i }), 'not-an-email');
+
+    expect(screen.getByRole('alert').textContent).toMatch(/valid email address/i);
+    expect(screen.getByRole('alert').textContent).not.toContain('not-an-email');
+    expect(screen.getByText('Needs attention')).toBeTruthy();
+    expect(screen.getByRole('img', { name: /qr preview unavailable/i })).toBeTruthy();
+    expect(getPngButton().disabled).toBe(true);
+  });
+
+  it('rejects an event that ends before it starts', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('radio', { name: /^event$/i }));
+    fireEvent.change(screen.getByLabelText(/^title/i), { target: { value: 'Review' } });
+    fireEvent.change(screen.getByLabelText(/^starts/i), {
+      target: { value: '2026-12-16T10:00' },
+    });
+    fireEvent.change(screen.getByLabelText(/^ends/i), {
+      target: { value: '2026-12-16T09:00' },
+    });
+
+    expect(screen.getByRole('alert').textContent).toMatch(/after the start/i);
+    expect(getPngButton().disabled).toBe(true);
+  });
+
+  it('keeps a text draft when switching content types', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByLabelText(/content/i), 'Draft message');
+    await user.click(screen.getByRole('radio', { name: /^wi-fi$/i }));
+    expect(screen.queryByLabelText(/content/i)).toBeNull();
+
+    await user.click(screen.getByRole('radio', { name: /^text$/i }));
+    expect((screen.getByLabelText(/content/i) as HTMLTextAreaElement).value).toBe('Draft message');
+    expect(screen.getByRole('img', { name: /generated qr code preview/i })).toBeTruthy();
+  });
 });

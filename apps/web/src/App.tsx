@@ -13,11 +13,13 @@ import { BrandMark } from './components/BrandMark';
 import { ThemeToggle } from './components/ThemeToggle';
 import { QrArtwork } from './components/QrArtwork';
 import { PreviewPlaceholder } from './components/PreviewPlaceholder';
+import { StructuredEditor } from './components/StructuredEditor';
 import { ArrowUpRightIcon, AlertIcon, DownloadIcon, GitHubIcon } from './components/icons';
 import { detectInput } from './lib/classify';
 import { cn } from './lib/cn';
 import { downloadQrPng, downloadQrSvg, EXPORT_SIZES, type ExportSize } from './lib/download';
 import { countCharacters, formatNumber } from './lib/format';
+import { CONTENT_MODES, MODE_STATUS, type ContentMode } from './lib/presets';
 
 const REPOSITORY_URL = 'https://github.com/swarupexe13/omniqr';
 const ROADMAP_URL = `${REPOSITORY_URL}/blob/main/ROADMAP.md`;
@@ -65,11 +67,16 @@ function buildQrState(payload: string, errorCorrectionLevel: ErrorCorrectionLeve
 }
 
 export function App() {
-  const [payload, setPayload] = useState('');
+  const [mode, setMode] = useState<ContentMode>('text');
+  const [text, setText] = useState('');
+  const [structuredPayload, setStructuredPayload] = useState('');
+  const [structuredError, setStructuredError] = useState<string | null>(null);
   const [errorCorrectionLevel, setErrorCorrectionLevel] = useState<ErrorCorrectionLevel>('M');
   const [exportSize, setExportSize] = useState<ExportSize>(1024);
   const [exportFormat, setExportFormat] = useState<ExportFormat | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+
+  const payload = mode === 'text' ? text : structuredPayload;
 
   const qr = useMemo(
     () => buildQrState(payload, errorCorrectionLevel),
@@ -83,7 +90,7 @@ export function App() {
   const status =
     qr.status === 'ready'
       ? { label: 'Ready to scan', dot: 'bg-[#9dbb9f]', text: 'text-panel-ink/75' }
-      : qr.status === 'error'
+      : qr.status === 'error' || (mode !== 'text' && structuredError !== null)
         ? { label: 'Needs attention', dot: 'bg-[#e6a58f]', text: 'text-[#e6a58f]' }
         : { label: 'Waiting for input', dot: 'bg-panel-muted/50', text: 'text-panel-muted' };
 
@@ -122,6 +129,25 @@ export function App() {
   }
 
   const canExport = qr.status === 'ready' && exportFormat === null;
+
+  function handleModeChange(nextMode: ContentMode) {
+    if (nextMode === mode) return;
+    setMode(nextMode);
+    setStructuredPayload('');
+    setStructuredError(null);
+    setExportError(null);
+  }
+
+  function handleTextChange(value: string) {
+    setText(value);
+    setExportError(null);
+  }
+
+  function handleStructuredChange(value: string, nextError: string | null) {
+    setStructuredPayload(value);
+    setStructuredError(nextError);
+    setExportError(null);
+  }
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -170,56 +196,115 @@ export function App() {
             </h1>
 
             <p className="mt-6 max-w-[39ch] text-pretty text-[1.0625rem] leading-7 text-ink-muted">
-              Turn text or a link into a standard QR code. Everything is generated in this browser
-              tab — no upload, no account, no tracking.
+              Turn text, links, or everyday details into a standard QR code. Everything is generated
+              in this browser tab — no upload, no account, no tracking.
             </p>
 
             <div className="mt-10">
               <div className="border-t border-line pt-4">
                 <div className="flex items-baseline justify-between gap-4">
-                  <label
-                    htmlFor="content"
-                    className="font-mono text-[10.5px] uppercase text-ink-muted"
-                  >
-                    01 / Content
-                  </label>
+                  {mode === 'text' ? (
+                    <label
+                      htmlFor="content"
+                      className="font-mono text-[10.5px] uppercase text-ink-muted"
+                    >
+                      01 / Content
+                    </label>
+                  ) : (
+                    <span className="font-mono text-[10.5px] uppercase text-ink-muted">
+                      01 / Content
+                    </span>
+                  )}
                   <span className="font-mono text-[10px] text-ink-muted tabular-nums">
                     {formatNumber(characters)} chars · {formatNumber(bytes)} bytes
                   </span>
                 </div>
 
+                <fieldset className="mt-3">
+                  <legend className="sr-only">Content type</legend>
+                  <div className="grid grid-cols-4 border border-line">
+                    {CONTENT_MODES.map((definition, index) => {
+                      const selected = mode === definition.id;
+                      return (
+                        <label
+                          key={definition.id}
+                          className={cn(
+                            'relative flex cursor-pointer items-center justify-center px-2 py-2 text-center focus-within:z-10 focus-within:ring-2 focus-within:ring-clay focus-within:ring-inset',
+                            index % 4 !== 3 && 'border-r border-line',
+                            index < 4 && 'border-b border-line',
+                            selected
+                              ? 'bg-accent text-accent-ink'
+                              : 'bg-field text-ink hover:bg-surface',
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name="content-mode"
+                            value={definition.id}
+                            checked={selected}
+                            onChange={() => handleModeChange(definition.id)}
+                            className="sr-only"
+                          />
+                          <span className="font-mono text-[10.5px] uppercase">
+                            {definition.label}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
                 <div className="mt-3 border border-line bg-field focus-within:border-ink/45 focus-within:ring-1 focus-within:ring-ink/15">
-                  <textarea
-                    id="content"
-                    value={payload}
-                    onChange={(event) => {
-                      setPayload(event.target.value);
-                      setExportError(null);
-                    }}
-                    rows={5}
-                    spellCheck
-                    autoComplete="off"
-                    placeholder="Paste a link or write a message…"
-                    aria-describedby={
-                      qr.status === 'error' ? 'content-status content-error' : 'content-status'
-                    }
-                    aria-invalid={qr.status === 'error'}
-                    className="block min-h-[148px] w-full resize-y bg-transparent px-4 py-4 text-[16px] leading-6 text-ink outline-none placeholder:text-ink-muted/55 sm:text-[17px]"
-                  />
+                  {mode === 'text' ? (
+                    <textarea
+                      id="content"
+                      value={text}
+                      onChange={(event) => handleTextChange(event.target.value)}
+                      rows={5}
+                      spellCheck
+                      autoComplete="off"
+                      placeholder="Paste a link or write a message…"
+                      aria-describedby={
+                        qr.status === 'error' ? 'content-status content-error' : 'content-status'
+                      }
+                      aria-invalid={qr.status === 'error'}
+                      className="block min-h-[148px] w-full resize-y bg-transparent px-4 py-4 text-[16px] leading-6 text-ink outline-none placeholder:text-ink-muted/55 sm:text-[17px]"
+                    />
+                  ) : (
+                    <div className="p-4">
+                      <StructuredEditor
+                        key={mode}
+                        mode={mode}
+                        onPayloadChange={handleStructuredChange}
+                      />
+                    </div>
+                  )}
                   <div className="flex min-h-9 items-center justify-between gap-4 border-t border-line/80 px-4 py-2">
                     <p id="content-status" className="text-[12px] text-ink-muted">
-                      {detected.kind === 'link' ? (
+                      {mode === 'text' ? (
+                        detected.kind === 'link' ? (
+                          <>
+                            <span className="font-medium text-ink">Link</span>
+                            <span aria-hidden="true"> · </span>
+                            {detected.hostname}
+                            <span aria-hidden="true"> · </span>
+                            <span>{detected.secure ? 'HTTPS' : 'HTTP'}</span>
+                          </>
+                        ) : detected.kind === 'text' ? (
+                          'Plain text'
+                        ) : (
+                          'Text or link'
+                        )
+                      ) : structuredError ? (
+                        'Review the details'
+                      ) : payload.length > 0 ? (
                         <>
-                          <span className="font-medium text-ink">Link</span>
+                          <span className="font-medium text-ink">{MODE_STATUS[mode]}</span>
                           <span aria-hidden="true"> · </span>
-                          {detected.hostname}
-                          <span aria-hidden="true"> · </span>
-                          <span>{detected.secure ? 'HTTPS' : 'HTTP'}</span>
+                          Standard QR content
                         </>
-                      ) : detected.kind === 'text' ? (
-                        'Plain text'
                       ) : (
-                        'Text or link'
+                        'Waiting for details'
                       )}
                     </p>
                     <span className="font-mono text-[9.5px] uppercase text-ink-muted/70">
@@ -239,23 +324,25 @@ export function App() {
                   </p>
                 ) : null}
 
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-ink-muted">
-                  <span>Try:</span>
-                  <button
-                    type="button"
-                    onClick={() => setPayload('https://example.com')}
-                    className="underline decoration-line underline-offset-4 hover:text-ink"
-                  >
-                    a link
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPayload('Meet me at the library at six.')}
-                    className="underline decoration-line underline-offset-4 hover:text-ink"
-                  >
-                    a short message
-                  </button>
-                </div>
+                {mode === 'text' ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-ink-muted">
+                    <span>Try:</span>
+                    <button
+                      type="button"
+                      onClick={() => handleTextChange('https://example.com')}
+                      className="underline decoration-line underline-offset-4 hover:text-ink"
+                    >
+                      a link
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleTextChange('Meet me at the library at six.')}
+                      className="underline decoration-line underline-offset-4 hover:text-ink"
+                    >
+                      a short message
+                    </button>
+                  </div>
+                ) : null}
               </div>
 
               <fieldset className="mt-9 border-t border-line pt-4">
@@ -338,7 +425,13 @@ export function App() {
                   {qr.status === 'ready' ? (
                     <QrArtwork matrix={qr.matrix} />
                   ) : (
-                    <PreviewPlaceholder state={qr.status === 'error' ? 'error' : 'empty'} />
+                    <PreviewPlaceholder
+                      state={
+                        qr.status === 'error' || (mode !== 'text' && structuredError !== null)
+                          ? 'error'
+                          : 'empty'
+                      }
+                    />
                   )}
                 </div>
 
@@ -432,8 +525,8 @@ export function App() {
               <p className="font-mono text-[10px] text-ink-muted/70">01</p>
               <h3 className="mt-1 font-display text-xl font-medium">Open standard</h3>
               <p className="mt-2 max-w-[34ch] text-[13px] leading-6 text-ink-muted">
-                Classic codes use ISO/IEC 18004. Standard phone cameras can read them without an
-                OmniQR app.
+                Classic codes use ISO/IEC 18004. Wi-Fi, contact, and event presets produce ordinary
+                QR content, not a private format.
               </p>
             </div>
             <div>
@@ -458,7 +551,7 @@ export function App() {
       <footer className="border-t border-line">
         <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-5 py-6 text-[12px] text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
           <p>
-            OmniQR <span aria-hidden="true">·</span> v0.1.0 <span aria-hidden="true">·</span>{' '}
+            OmniQR <span aria-hidden="true">·</span> v0.2.0 <span aria-hidden="true">·</span>{' '}
             Apache-2.0
           </p>
           <div className="flex items-center gap-4">
