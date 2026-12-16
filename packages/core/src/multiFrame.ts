@@ -162,11 +162,13 @@ export function deserializeFrame(data: Uint8Array): {
   }
 
   const payload = data.slice(payloadStart, payloadEnd);
-  offset = payloadEnd;
 
   // Verify CRC32
   const storedCrc =
-    ((data[offset++] << 24) | (data[offset++] << 16) | (data[offset++] << 8) | data[offset++]) >>>
+    ((data[payloadEnd] << 24) |
+      (data[payloadEnd + 1] << 16) |
+      (data[payloadEnd + 2] << 8) |
+      data[payloadEnd + 3]) >>>
     0;
   const computedCrc = crc32(payload);
   if (storedCrc !== computedCrc) {
@@ -239,7 +241,7 @@ function computeParityChunks(dataChunks: Uint8Array[], parityCount: number): Uin
   for (let p = 0; p < parityCount; p++) {
     const parity = new Uint8Array(maxChunkSize).fill(0);
     for (let k = p; k < dataChunks.length; k += parityCount) {
-      const chunk = dataChunks[k];
+      const chunk = dataChunks[k]!;
       for (let i = 0; i < chunk.length; i++) {
         parity[i] ^= chunk[i];
       }
@@ -284,12 +286,12 @@ function recoverMissingChunks(
 
   for (const missingIndex of missingIndices) {
     const parityGroup = missingIndex % parityCount;
-    const parityChunk = parityChunks[parityGroup];
+    const parityChunk = parityChunks[parityGroup]!;
 
     // Start with the parity chunk
     const recoveredChunk = new Uint8Array(maxChunkSize).fill(0);
     for (let i = 0; i < maxChunkSize; i++) {
-      recoveredChunk[i] = parityChunk[i];
+      recoveredChunk[i] = parityChunk[i]!;
     }
 
     // XOR out all available data chunks in the same parity group
@@ -298,7 +300,7 @@ function recoverMissingChunks(
       const chunk = dataChunks[k];
       if (chunk === undefined) continue;
       for (let i = 0; i < chunk.length; i++) {
-        recoveredChunk[i] ^= chunk[i];
+        recoveredChunk[i] ^= chunk[i]!;
       }
     }
 
@@ -339,7 +341,7 @@ export async function encodeDataToQrMatrices(
       frameType: FRAME_TYPE_DATA,
       frameIndex: i,
       totalFrames,
-      payload: dataChunks[i],
+      payload: dataChunks[i]!,
     });
     const base64 = base64urlEncode(frame);
     const matrix = createClassicQr(base64, {
@@ -354,7 +356,7 @@ export async function encodeDataToQrMatrices(
       frameType: FRAME_TYPE_PARITY,
       frameIndex: p,
       totalFrames,
-      payload: parityChunks[p],
+      payload: parityChunks[p]!,
     });
     const base64 = base64urlEncode(frame);
     const matrix = createClassicQr(base64, {
@@ -378,12 +380,13 @@ export async function encodeDataToQrMatrices(
  * Missing frames are recovered using parity frames if possible.
  */
 export async function decodeFramesToData(
-  frameStrings: readonly string[],
-  options: MultiFrameDecodeOptions = {
+  _frameStrings: readonly string[],
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _options: MultiFrameDecodeOptions = {
     errorCorrectionLevel: 'M',
   },
 ): Promise<MultiFrameDecodeResult> {
-  if (frameStrings.length === 0) {
+  if (_frameStrings.length === 0) {
     throw new MultiFrameError('No frames to decode.');
   }
 
@@ -395,7 +398,7 @@ export async function decodeFramesToData(
     payload: Uint8Array;
   }> = [];
 
-  for (const frameString of frameStrings) {
+  for (const frameString of _frameStrings) {
     const frameBytes = base64urlDecode(frameString);
     const frame = deserializeFrame(frameBytes);
     frames.push(frame);
