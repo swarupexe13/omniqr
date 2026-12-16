@@ -19,6 +19,7 @@ import { HistoryView } from './components/HistoryView';
 import { SettingsView } from './components/SettingsView';
 import { MultiFrameView } from './components/MultiFrameView';
 import { FileTransferView } from './components/FileTransferView';
+import { BulkView } from './components/BulkView';
 import {
   ArrowUpRightIcon,
   AlertIcon,
@@ -28,6 +29,7 @@ import {
   FolderIcon,
   GearIcon,
   LayersIcon,
+  ListIcon,
   UploadIcon,
 } from './components/icons';
 import { detectInput } from './lib/classify';
@@ -96,6 +98,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [multiFrameOpen, setMultiFrameOpen] = useState(false);
   const [fileTransferOpen, setFileTransferOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   const payload = mode === 'text' ? text : structuredPayload;
 
@@ -226,6 +229,15 @@ export function App() {
             >
               <UploadIcon className="size-3.5" />
               <span className="font-mono text-[10.5px] uppercase">Files</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setBulkOpen(true)}
+              className="hidden h-9 items-center gap-2 border border-line px-3 text-[12px] text-ink-muted hover:border-ink/40 hover:text-ink hover:bg-surface sm:inline-flex"
+              aria-label="Bulk generation from CSV"
+            >
+              <ListIcon className="size-3.5" />
+              <span className="font-mono text-[10.5px] uppercase">Bulk</span>
             </button>
             <button
               type="button"
@@ -641,7 +653,7 @@ export function App() {
       <footer className="border-t border-line">
         <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-5 py-6 text-[12px] text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
           <p>
-            OmniQR <span aria-hidden="true">·</span> v0.11.0 <span aria-hidden="true">·</span>{' '}
+            OmniQR <span aria-hidden="true">·</span> v0.12.0 <span aria-hidden="true">·</span>{' '}
             Apache-2.0
           </p>
           <div className="flex items-center gap-4">
@@ -707,6 +719,17 @@ export function App() {
           aria-labelledby="filetransfer-title"
         >
           <FileTransferView onClose={() => setFileTransferOpen(false)} />
+        </div>
+      )}
+
+      {bulkOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="bulk-title"
+        >
+          <BulkView onClose={() => setBulkOpen(false)} />
         </div>
       )}
     </div>

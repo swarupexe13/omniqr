@@ -6,12 +6,12 @@ import {
   ERROR_CORRECTION_LEVELS,
   MultiFrameError,
   OmniQrError,
+  parseCsv,
   type ErrorCorrectionLevel,
 } from '@omniqr/core';
 
 import { generateBulkFromRows, DEFAULT_BULK_OPTIONS } from './bulk';
 import { decodeImage, encodePayload, type OutputFormat } from './commands';
-import { parseCsv } from './csv';
 import { decodeFramesFromTexts, encodeFramesToFiles } from './frames';
 
 const USAGE = `OmniQR CLI — encode and decode QR codes locally.

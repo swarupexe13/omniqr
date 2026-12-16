@@ -135,3 +135,6 @@ export {
   type MultiFrameDecodeResult,
 } from './multiFrame';
 export { MultiFrameError } from './multiFrame';
+export { CsvError, parseCsv, sanitizeFileName } from './csv';
+export { crc32 } from './crc32';
+export { createZipArchive, ZipError, type ZipEntry } from './zip';

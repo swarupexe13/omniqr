@@ -8,17 +8,28 @@ package release.
 
 ## [Unreleased]
 
-### Added
-
-- Phase 5 research notes with real prior-art citations: colour barcode survey (HiQ, per-channel
-  and multiplexing approaches, physical distortion classes) and fountain/erasure-code evaluation
-  (RFC 6330, existing implementations, patent and conformance considerations, recommendation to
-  keep XOR parity for `OMQM` v1).
-
 ### Planned
 
-- Web UI for CSV bulk generation.
 - JPEG and perspective transform testing.
+- PNG bulk generation in the web app (SVG-only for now).
+
+## [0.12.0] — 2026-12-16
+
+### Added
+
+- Web bulk generation ("Bulk" tab): parse a CSV locally, choose payload/name columns, header
+  handling, and error correction, then download every code as one ZIP archive with a
+  `manifest.csv` mapping files to payloads (up to 500 codes).
+- Core ZIP writer (`createZipArchive`, STORE method): standard .zip output validated by an
+  independent reader in tests and by Windows' own `Expand-Archive` extractor; unsafe entry names
+  are rejected. Shared CRC-32 module (`crc32`) now backs both the ZIP writer and the multi-frame
+  protocol.
+- CSV parser (`parseCsv`) and filename sanitiser (`sanitizeFileName`) moved into `@omniqr/core`,
+  shared by the CLI bulk command and the web bulk generator.
+
+### Changed
+
+- The web a11y audit now covers the Bulk modal as well.
 
 ## [0.11.0] — 2026-12-16
 

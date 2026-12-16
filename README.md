@@ -31,6 +31,7 @@ Phase 5 are complete.**
   pasted frame texts — including recovery of lost frames (Frames tab).
 - Split a small file into integrity-checked QR codes with compression and rebuild the exact file
   from pasted frame texts (Files tab).
+- Bulk-generate QR codes from a CSV file and download them as one ZIP with a manifest (Bulk tab).
 - Inspect the exact encoded payload before exporting.
 - Choose error correction from L, M, Q, or H.
 - Download a PNG at 512, 1024, or 2048 px.
@@ -96,8 +97,8 @@ npm run check
 ```
 
 This runs formatting checks, ESLint, TypeScript checks, unit and integration tests, and a
-production build. The current suite is 211 automated tests: 149 in the core package, 40 in the web
-application, and 22 in the CLI package. Exported PNGs for both a plain link and a Wi-Fi preset were additionally decoded with
+production build. The current suite is 268 automated tests: 164 in the core package, 62 in the web
+application, and 42 in the CLI package. Exported PNGs for both a plain link and a Wi-Fi preset were additionally decoded with
 OpenCV's independent QR detector in a real browser session; these are one-off manual checks, not yet
 CI tests. Individual commands:
 

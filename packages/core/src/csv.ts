@@ -9,6 +9,20 @@
 
 export class CsvError extends Error {}
 
+/**
+ * Strips path separators and control characters from an untrusted,
+ * CSV-provided name so it can be used as a safe file name. Shared by the CLI
+ * bulk command and the web bulk generator.
+ */
+export function sanitizeFileName(name: string): string {
+  const base = name.split(/[\\/]/).pop() ?? 'code';
+  const cleaned = base
+    .replace(/[^\w.\-() ]+/g, '_')
+    .trim()
+    .slice(0, 80);
+  return cleaned.length > 0 ? cleaned : 'code';
+}
+
 export function parseCsv(text: string): string[][] {
   const input = text.startsWith('\uFEFF') ? text.slice(1) : text;
   const rows: string[][] = [];

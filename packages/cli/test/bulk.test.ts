@@ -4,8 +4,9 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { parseCsv } from '@omniqr/core';
+
 import { generateBulkFromRows, sanitizeFileName } from '../src/bulk';
-import { parseCsv } from '../src/csv';
 
 describe('bulk.ts', () => {
   let workDir: string;

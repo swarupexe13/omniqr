@@ -28,6 +28,7 @@
  */
 
 import { createClassicQr, type ErrorCorrectionLevel, type QrMatrix } from './classic';
+import { crc32 } from './crc32';
 
 const MAGIC = new Uint8Array([0x4f, 0x4d, 0x51, 0x4d]); // "OMQM"
 const FRAME_VERSION = 1;
@@ -197,23 +198,7 @@ export class MultiFrameError extends Error {
   }
 }
 
-/**
- * CRC32 implementation (IEEE 802.3 polynomial).
- */
-function crc32(data: Uint8Array): number {
-  let crc = 0xffffffff;
-  for (let i = 0; i < data.length; i++) {
-    crc ^= data[i]!;
-    for (let j = 0; j < 8; j++) {
-      if (crc & 1) {
-        crc = (crc >>> 1) ^ 0xedb88320;
-      } else {
-        crc = crc >>> 1;
-      }
-    }
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
+// crc32 is shared with the ZIP writer (see ./crc32.ts).
 
 /**
  * Split data into chunks of maxChunkSize bytes.

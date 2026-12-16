@@ -1,6 +1,6 @@
 {
   "name": "@omniqr/cli",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "description": "Command-line interface for OmniQR: encode text to QR codes and decode QR images locally.",
   "license": "Apache-2.0",
@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@omniqr/core": "0.11.0",
+    "@omniqr/core": "0.12.0",
     "pngjs": "^7.0.0"
   },
   "devDependencies": {

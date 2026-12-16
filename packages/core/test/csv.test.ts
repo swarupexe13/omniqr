@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CsvError, parseCsv } from '../src/csv';
+import { CsvError, parseCsv } from '../src';
 
 describe('csv.ts', () => {
   it('parses simple rows', () => {

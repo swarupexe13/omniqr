@@ -115,7 +115,7 @@ It will not be labelled production-ready without reproducible evidence.
 - [ ] PWA/offline installation
 - [ ] Self-hosted deployment and Docker image
 - [ ] Optional desktop and mobile shells
-- [x] Bulk generation from CSV (CLI `bulk` command with column/name options and code limits)
+- [x] Bulk generation from CSV (CLI `bulk` command and the web "Bulk" tab with ZIP download)
 - [ ] Optional dynamic/editable QR service
 
 ## Phase 8 — Long-term research

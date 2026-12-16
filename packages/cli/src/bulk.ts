@@ -7,6 +7,7 @@ import {
   QR_FOREGROUND,
   rasterizeQr,
   renderQrSvg,
+  sanitizeFileName,
   type ErrorCorrectionLevel,
 } from '@omniqr/core';
 
@@ -42,15 +43,8 @@ export interface BulkResult {
   readonly skipped: readonly number[];
 }
 
-/** Strips path separators and control characters from a CSV-provided name. */
-export function sanitizeFileName(name: string): string {
-  const base = name.split(/[\\/]/).pop() ?? 'code';
-  const cleaned = base
-    .replace(/[^\w.\-() ]+/g, '_')
-    .trim()
-    .slice(0, 80);
-  return cleaned.length > 0 ? cleaned : 'code';
-}
+// sanitizeFileName lives in @omniqr/core (shared with the web bulk generator).
+export { sanitizeFileName } from '@omniqr/core';
 
 function uniqueNames(desired: string[], taken: Set<string>): string[] {
   const used = new Set(taken);

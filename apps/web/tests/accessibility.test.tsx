@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { App } from '../src/App';
+import { BulkView } from '../src/components/BulkView';
 import { FileTransferView } from '../src/components/FileTransferView';
 import { MultiFrameView } from '../src/components/MultiFrameView';
 
@@ -47,6 +48,11 @@ describe('accessibility audit', () => {
 
   it('the file transfer view has no detectable violations', async () => {
     const { container } = render(<FileTransferView onClose={() => undefined} />);
+    await auditAccessibility(container);
+  });
+
+  it('the bulk view has no detectable violations', async () => {
+    const { container } = render(<BulkView onClose={() => undefined} />);
     await auditAccessibility(container);
   });
 });
