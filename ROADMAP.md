@@ -61,7 +61,7 @@ one stable.
 
 ## Phase 3 — OmniQR Canvas
 
-- [ ] Artistic QR generation with user imagery
+- [x] Artistic QR generation with user imagery (core algorithm + UI form)
 - [ ] Readability assessment across independent decoders
 - [ ] Transform testing (resize, JPEG, blur, perspective, cropping)
 - [ ] CPU-first image integration

@@ -40,6 +40,7 @@ Current security-relevant areas include:
 - Settings import/export validation.
 - AES-256-GCM authenticated encryption with Argon2id key derivation (OmniQR Secure).
 - Encrypted payload format validation, wrong-password detection, tamper evidence.
+- Image compositing (canvas-based artistic QR generation with embedded imagery).
 - Dependency integrity.
 - Browser-only data handling and absence of accidental uploads.
 - Future archives and network transfer.

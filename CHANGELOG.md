@@ -11,8 +11,29 @@ package release.
 ### Planned
 
 - PDF export.
-- Artistic, image-based, colour, and multi-frame encodings.
+- Readability assessment across independent decoders.
+- Transform testing (resize, JPEG, blur, perspective, cropping).
+- Colour codes and multi-frame encodings.
 - CLI and SDK packages.
+
+## [0.6.0] — 2026-12-16
+
+### Added
+
+- OmniQR Canvas core: artistic QR generation with embedded image compositing.
+- Image mask calculation with corner radius, scale, offset, and opacity controls.
+- Image configuration validation with safe scale limits per error correction level.
+- Canvas-based image compositing pipeline (QR matrix → raster → composite → readability check).
+- Readability verification using independent jsQR decoder.
+- Web UI form: image upload, scale/offset/rotation/opacity controls, error correction selection.
+- Core tests for mask calculation, scale validation, and QR matrix generation.
+- Web test coverage for artistic form interactions.
+
+### Security
+
+- Artistic image compositing happens entirely in the browser; no image data is transmitted.
+- Readability is verified before presenting the code to the user.
+- Images larger than 5 MB are rejected to prevent memory exhaustion.
 
 ## [0.5.0] — 2026-12-16
 
