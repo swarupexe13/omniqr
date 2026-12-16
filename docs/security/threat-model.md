@@ -5,13 +5,14 @@ security audit.
 
 ## Scope
 
-This revision covers the Phase 1A static web application and its dependencies: text/link input,
-Classic QR generation, preview, and PNG/SVG export. Later features are listed as forward-looking
-assets and threats so the architecture does not ignore them.
+This revision covers the Phase 1A/1B static web application and its dependencies: text and link
+input, structured presets, Classic QR generation, preview, and PNG/SVG export. Later features are
+listed as forward-looking assets and threats so the architecture does not ignore them.
 
 ## Assets
 
 - Content the user enters (which may be private, though Classic QR is not confidential).
+- Wi-Fi credentials and contact details entered into structured presets.
 - Exported QR images and files, which may be printed or distributed.
 - The user's browser, local data, and device resources.
 - Future: encryption passwords, keys, decrypted files, signed payloads, hosted access tokens,
@@ -43,6 +44,9 @@ assets and threats so the architecture does not ignore them.
 | Phishing/malware encoded by a user            | Present              | App creates user-requested codes only; it must not endorse destinations; future scanner must show destination before opening  |
 | Download filename/format confusion            | Low                  | Fixed `.png`/`.svg` filenames and MIME types; no arbitrary filename from payload                                              |
 | Sensitive data left in browser storage        | Not applicable today | No history or local persistence; future history will avoid plaintext by default                                               |
+| Sensitive structured fields exposed           | Present              | Explicit Wi-Fi/contact warnings; exact payload inspector; no confidentiality claim; no persistence or transmission            |
+| Injection via structured field values         | Present              | Wi-Fi/vCard/iCalendar escaping, percent-encoded mailto parameters, React text rendering, tested exact outputs                 |
+| Invalid structured data producing a code      | Present              | Required-field checks; builders fail closed with user-safe messages; no partial payload is encoded                            |
 | User misinterprets Classic QR as encrypted    | Present              | Explicit "Classic QR is not encrypted" position; no password UI exists                                                        |
 | Secret leakage in repository                  | Present              | `.env` ignored; no secrets in source or CI; security policy instructs private reporting                                       |
 | Auto-execution of decoded content             | Not yet implemented  | Scanner, when added, must require explicit confirmation and never execute files                                               |
@@ -50,6 +54,8 @@ assets and threats so the architecture does not ignore them.
 ## Out-of-scope or accepted risks today
 
 - A Classic QR code is readable by anyone who can see it. It provides no confidentiality.
+- Structured presets containing Wi-Fi passwords or personal details are readable by anyone nearby
+  who scans or photographs the code.
 - A printed code can be copied or photographed. It cannot be remotely revoked.
 - The application cannot prevent a user from encoding a deceptive message or URL.
 - Browser extensions, compromised devices, and clipboard malware are outside application control.

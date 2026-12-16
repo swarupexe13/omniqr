@@ -31,8 +31,8 @@ one stable.
 
 ### 1B — Everyday formats and scanning
 
-- [ ] Wi-Fi, contact/vCard, email, SMS, telephone, calendar, and location presets
-- [ ] Structured-input validation
+- [x] Wi-Fi, contact/vCard, email, SMS, telephone, calendar, and location presets
+- [x] Structured-input validation
 - [ ] Uploaded-image QR decoding
 - [ ] Clipboard and drag-and-drop images
 - [ ] Live camera scanning where the browser supports it

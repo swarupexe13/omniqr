@@ -81,7 +81,7 @@ These tests are necessary but do not replace physical camera, printer, and mater
 format version. Any future wrapper that changes how readers interpret the payload—such as encryption
 or signatures—requires a new mode and an independent format version.
 
-Structured presets such as Wi-Fi or vCard, when added, still produce ordinary standard QR payloads
+Structured presets such as Wi-Fi or vCard still produce ordinary standard QR payloads
 (specific URI/text schemas), not a new OmniQR container. Encryption is different: it requires an
 OmniQR-aware decoder unless a compatible external envelope is deliberately adopted.
 

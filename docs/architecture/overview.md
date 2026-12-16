@@ -2,9 +2,9 @@
 
 ## Context
 
-Phase 1A is a static, local-first web application. It creates standard QR codes from text or links,
-renders a preview, and exports PNG or SVG. It has no server, database, account system, analytics, or
-network API.
+Phase 1A and the structured-preset part of Phase 1B form a static, local-first web application. It
+creates standard QR codes from text, links, or structured preset forms, renders a preview, and
+exports PNG or SVG. It has no server, database, account system, analytics, or network API.
 
 The architecture intentionally leaves room for later scanning, encryption, image encoding, and
 transfer features without pretending those components exist today.
@@ -46,6 +46,8 @@ It does not implement QR error correction, masking, or bitstream layout.
 `packages/core` is pure TypeScript with a narrow API. It owns:
 
 - Validation of payload length and rendering options.
+- Structured payload builders for Wi-Fi, vCard contacts, email, SMS, phone, geo coordinates, and
+  calendar events, including escaping and UTF-8-safe line folding.
 - Matrix generation via `qrcode`.
 - SVG generation with escaped text and colour validation.
 - Exact-size raster generation.
@@ -61,8 +63,9 @@ See [ADR 0002](../decisions/0002-classic-qr-stack.md).
 
 ## Data flow
 
-1. The user types or pastes content into the browser.
-2. The web app sends the exact string to `createClassicQr()`.
+1. The user types or pastes content, or fills a structured preset form.
+2. The web app builds the exact payload string (preset builders live in the core) and sends it to
+   `createClassicQr()`.
 3. The core encodes it as a standard QR matrix without an OmniQR wrapper.
 4. The web app renders the matrix as an inline SVG preview using the same geometry as exports.
 5. On an explicit download action, the core produces either a standalone SVG or an RGBA raster that
@@ -75,6 +78,8 @@ See [ADR 0002](../decisions/0002-classic-qr-stack.md).
 - A minimum four-module quiet zone is enforced by the core.
 - Exports use a validated near-black foreground on white by default for scanner reliability.
 - Payloads are not written into SVG metadata.
+- Structured presets are ordinary QR text, not encrypted; Wi-Fi passwords and contact details are
+  visible to anyone who scans the code.
 - No auto-opening, execution, or network action follows generation.
 
 ## Planned evolution

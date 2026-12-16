@@ -11,9 +11,13 @@ available.
 
 ## Current status
 
-**Phase 1A — Classic QR is implemented in this repository.**
+**Phase 1A is complete. Phase 1B is in progress: structured presets are implemented; scanning and
+history are not yet available.**
 
 - Enter text or a URL and get a live, standards-compliant QR code.
+- Build Wi-Fi, contact, email, SMS, phone, location, and calendar payloads through validated forms.
+  They produce ordinary scanner-readable QR content, not a private OmniQR format.
+- Inspect the exact encoded payload before exporting.
 - Choose error correction from L, M, Q, or H.
 - Download a PNG at 512, 1024, or 2048 px.
 - Download a vector SVG for print.
@@ -24,10 +28,9 @@ available.
 
 ### Not implemented yet
 
-Structured QR formats, camera or image scanning, history, settings, passwords/encryption,
-artistic codes, image encoding, colour codes, animated transfer, and large-file transfer are
-**not** available. They are planned and documented in [ROADMAP.md](ROADMAP.md), not mocked in the
-interface.
+Image or camera scanning, history, settings, PDF export, passwords/encryption, artistic codes, image
+encoding, colour codes, animated transfer, and large-file transfer are **not** available. They are
+planned and documented in [ROADMAP.md](ROADMAP.md), not mocked in the interface.
 
 > **Naming note:** OmniQR is a working name. Unrelated commercial products use the same name
 > (for example, `omniqr.app` and `omniqr.in`). This project is not affiliated with them. Public
@@ -54,9 +57,10 @@ npm run check
 ```
 
 This runs formatting checks, ESLint, TypeScript checks, unit and integration tests, and a
-production build. The current suite is 26 automated tests: 14 in the core package and 12 in the web
-application. Exported PNGs were additionally decoded with OpenCV's independent QR detector in a
-real browser session; this is a one-off manual check, not yet a CI test. Individual commands:
+production build. The current suite is 59 automated tests: 38 in the core package and 21 in the web
+application. Exported PNGs for both a plain link and a Wi-Fi preset were additionally decoded with
+OpenCV's independent QR detector in a real browser session; these are one-off manual checks, not yet
+CI tests. Individual commands:
 
 ```bash
 npm test
@@ -100,6 +104,7 @@ See [SECURITY.md](SECURITY.md) and the [initial threat model](docs/security/thre
 
 - [Architecture](docs/architecture/overview.md)
 - [Classic QR mode specification](docs/specifications/classic-qr-mode.md)
+- [Structured preset payload notes](docs/specifications/structured-presets.md)
 - [Threat model](docs/security/threat-model.md)
 - [Architectural decisions](docs/decisions/)
 - [Research log](docs/research/phase-0-initial-research.md)

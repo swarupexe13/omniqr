@@ -4,7 +4,8 @@
 
 | Version | Status                                       |
 | ------- | -------------------------------------------- |
-| 0.1.x   | Initial development; security fixes accepted |
+| 0.2.x   | Initial development; security fixes accepted |
+| 0.1.x   | Superseded; upgrade to 0.2.x                 |
 
 No version has received an independent security audit. Do not describe OmniQR as audited.
 
@@ -27,6 +28,7 @@ and disclosure. This is a small project without a guaranteed response SLA or bug
 Current security-relevant areas include:
 
 - Input handling and bounds.
+- Structured payload construction and escaping (Wi-Fi, vCard, iCalendar, mailto, SMS, phone, geo).
 - SVG generation and escaping.
 - PNG raster generation.
 - Dependency integrity.
@@ -34,8 +36,10 @@ Current security-relevant areas include:
 - Future encrypted payloads, password handling, scanning, local history, image decoding, archives,
   and network transfer.
 
-Classic QR codes are not encrypted. Anyone who can see the code can read its content. A password
-prompt in a future UI is not protection unless authenticated encryption is actually implemented.
+Classic QR codes are not encrypted. Anyone who can see the code can read its content. Structured
+presets such as Wi-Fi and vCard are also plain text: a Wi-Fi password or contact details encoded in
+a code are readable by anyone who scans it. The interface states this directly. A password prompt in
+a future UI is not protection unless authenticated encryption is actually implemented.
 
 Offline encrypted payloads cannot enforce server-side password-attempt limits. Strong passwords and
 a reviewed password-based key derivation function will be required. No such feature exists yet.
