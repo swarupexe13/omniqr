@@ -57,6 +57,22 @@ describe('App', () => {
     expect(getPngButton().disabled).toBe(true);
   });
 
+  it('offers PNG, SVG, and PDF export controls with correct enabled states', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const pdfButton = screen.getByRole('button', { name: /^pdf$/i }) as HTMLButtonElement;
+    const svgButton = screen.getByRole('button', { name: /^svg$/i }) as HTMLButtonElement;
+    expect(pdfButton.disabled).toBe(true);
+    expect(svgButton.disabled).toBe(true);
+
+    await user.type(screen.getByLabelText(/content/i), 'export controls check');
+
+    expect(pdfButton.disabled).toBe(false);
+    expect(svgButton.disabled).toBe(false);
+    expect(getPngButton().disabled).toBe(false);
+  });
+
   it('fills an example without submitting or navigating', async () => {
     const user = userEvent.setup();
     render(<App />);

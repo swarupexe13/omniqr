@@ -35,16 +35,18 @@ Phase 5 are complete.**
 - Choose error correction from L, M, Q, or H.
 - Download a PNG at 512, 1024, or 2048 px.
 - Download a vector SVG for print.
+- Download a vector PDF (A4, crisp modules at any print size).
 - Everything is generated locally in the browser. There is no account, analytics, upload, or
   server dependency.
-- Generated matrices are round-trip tested with an independent QR decoder.
+- Generated matrices are round-trip tested with independent QR decoders (jsQR and zxing-wasm), and
+  measured under resize, blur, threshold, inversion, crop, and brightness transforms.
 - Light and dark interfaces, keyboard-accessible controls, and a responsive layout are included.
 
 ### Not implemented yet
 
-PDF export, readability assessment across decoders, transform testing, invisible-image encoding,
-colour codes, animated transfer, and multi-file directory support are **not** available. They are
-planned and documented in [ROADMAP.md](ROADMAP.md), not mocked in the interface.
+Invisible-image encoding, colour codes, animated transfer, JPEG/perspective transform testing, and
+multi-file directory support are **not** available. They are planned and documented in
+[ROADMAP.md](ROADMAP.md), not mocked in the interface.
 
 > **Naming note:** OmniQR is a working name. Unrelated commercial products use the same name
 > (for example, `omniqr.app` and `omniqr.in`). This project is not affiliated with them. Public
@@ -87,7 +89,7 @@ npm run check
 ```
 
 This runs formatting checks, ESLint, TypeScript checks, unit and integration tests, and a
-production build. The current suite is 206 automated tests: 149 in the core package, 35 in the web
+production build. The current suite is 211 automated tests: 149 in the core package, 40 in the web
 application, and 22 in the CLI package. Exported PNGs for both a plain link and a Wi-Fi preset were additionally decoded with
 OpenCV's independent QR detector in a real browser session; these are one-off manual checks, not yet
 CI tests. Individual commands:

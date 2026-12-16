@@ -37,7 +37,7 @@ one stable.
 - [x] Clipboard and drag-and-drop images
 - [x] Live camera scanning where the browser supports it
 - [x] Safe decoded-content presentation and URL confirmation
-- [ ] PDF export
+- [x] PDF export (vector A4 PDF via jsPDF; geometry verified in tests)
 
 ### 1C — Local library and settings
 

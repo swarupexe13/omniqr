@@ -49,6 +49,7 @@ Current security-relevant areas include:
   reassembly.
 - CLI (`@omniqr/cli`): local file reads and writes only; no network access, no telemetry, and
   decoded payloads are printed rather than executed.
+- PDF export draws vector rectangles only; the file contains no payload text and no URLs.
 - Dependency integrity.
 - Browser-only data handling and absence of accidental uploads.
 - Future archives and network transfer.

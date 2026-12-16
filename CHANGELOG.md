@@ -8,18 +8,23 @@ package release.
 
 ## [Unreleased]
 
+### Planned
+
+- CLI commands beyond encode/decode (payload presets, multi-frame, batch mode).
+- JPEG and perspective transform testing.
+
+## [0.10.0] — 2026-12-16
+
 ### Added
 
+- PDF export: vector A4 PDF of the generated code (jsPDF, MIT, loaded on demand). Every dark
+  module is drawn as a filled rectangle, so the code stays crisp at any print size; the four-module
+  quiet zone and centring are verified by geometry tests. See ADR 0004.
 - Readability assessment: measured survival boundaries for Classic QR codes under resize, blur,
   binarisation, inversion, cropping, and brightness shifts, decoded with the independent jsQR
   decoder (`packages/core/test/readability.test.ts`).
 - Cross-decoder verification: every generated code used in verification tests must be recovered
   exactly by both jsQR and zxing-wasm (new test-only devDependency, MIT).
-
-### Planned
-
-- CLI commands beyond encode/decode (payload presets, multi-frame, batch mode).
-- JPEG and perspective transform testing.
 
 ## [0.9.0] — 2026-12-16
 

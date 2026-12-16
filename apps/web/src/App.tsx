@@ -33,6 +33,7 @@ import {
 import { detectInput } from './lib/classify';
 import { cn } from './lib/cn';
 import { downloadQrPng, downloadQrSvg, EXPORT_SIZES, type ExportSize } from './lib/download';
+import { downloadQrPdf } from './lib/pdfExport';
 import { countCharacters, formatNumber } from './lib/format';
 import { CONTENT_MODES, MODE_STATUS, type ContentMode } from './lib/presets';
 
@@ -44,7 +45,7 @@ type QrState =
   | { readonly status: 'ready'; readonly matrix: QrMatrix }
   | { readonly status: 'error'; readonly message: string };
 
-type ExportFormat = 'png' | 'svg';
+type ExportFormat = 'png' | 'svg' | 'pdf';
 
 const RECOVERY_LABELS: Readonly<Record<ErrorCorrectionLevel, string>> = {
   L: 'Low',
@@ -138,8 +139,10 @@ export function App() {
     try {
       if (format === 'png') {
         await downloadQrPng(qr.matrix, exportSize);
-      } else {
+      } else if (format === 'svg') {
         downloadQrSvg(qr.matrix, exportSize);
+      } else {
+        await downloadQrPdf(qr.matrix);
       }
     } catch (error) {
       setExportError(error instanceof Error ? error.message : 'The download could not be created.');
@@ -548,7 +551,7 @@ export function App() {
                     </select>
                   </div>
 
-                  <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
+                  <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-2">
                     <button
                       type="button"
                       onClick={() => void handleExport('png')}
@@ -568,6 +571,15 @@ export function App() {
                     >
                       {exportFormat === 'svg' ? 'Preparing…' : 'SVG'}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleExport('pdf')}
+                      disabled={!canExport}
+                      aria-busy={exportFormat === 'pdf'}
+                      className="inline-flex h-11 items-center justify-center border border-white/25 px-4 text-[13px] text-panel-ink hover:border-white/50 hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      {exportFormat === 'pdf' ? 'Preparing…' : 'PDF'}
+                    </button>
                   </div>
 
                   <p
@@ -578,7 +590,7 @@ export function App() {
                     role={exportError ? 'alert' : undefined}
                   >
                     {exportError ??
-                      'PNG for screens, SVG for print. Every export keeps a four-module quiet zone.'}
+                      'PNG for screens, SVG and vector PDF for print. Every export keeps a four-module quiet zone.'}
                   </p>
                 </div>
               </div>
@@ -629,7 +641,7 @@ export function App() {
       <footer className="border-t border-line">
         <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-5 py-6 text-[12px] text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
           <p>
-            OmniQR <span aria-hidden="true">·</span> v0.9.0 <span aria-hidden="true">·</span>{' '}
+            OmniQR <span aria-hidden="true">·</span> v0.10.0 <span aria-hidden="true">·</span>{' '}
             Apache-2.0
           </p>
           <div className="flex items-center gap-4">
