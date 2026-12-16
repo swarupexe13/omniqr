@@ -1,0 +1,105 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --canvas: #f3eee3;
+  --surface: #fbf7ee;
+  --ink: #17251f;
+  --ink-muted: #5d685f;
+  --line: #cec4b0;
+  --field: #faf6ec;
+  --panel: #10281f;
+  --panel-strong: #0b1f18;
+  --panel-ink: #f6f1e5;
+  --panel-muted: #b7c2b7;
+  --accent: #17402f;
+  --accent-ink: #f7f2e7;
+  --danger: #923d26;
+  --clay: #a34e34;
+  --sage: #a6b7aa;
+}
+
+.dark {
+  color-scheme: dark;
+  --canvas: #0a1711;
+  --surface: #0f2118;
+  --ink: #f3eee2;
+  --ink-muted: #a3b0a6;
+  --line: #2d4137;
+  --field: #0e2018;
+  --panel: #10281f;
+  --panel-strong: #0b1e17;
+  --panel-ink: #f6f1e5;
+  --panel-muted: #aab7ac;
+  --accent: #e7dfcf;
+  --accent-ink: #10281f;
+  --danger: #f0a58c;
+  --clay: #d68a6f;
+  --sage: #a6b7aa;
+}
+
+@theme inline {
+  --font-sans: 'Instrument Sans Variable', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Fraunces Variable', 'Fraunces', ui-serif, Georgia, serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-field: var(--field);
+  --color-panel: var(--panel);
+  --color-panel-strong: var(--panel-strong);
+  --color-panel-ink: var(--panel-ink);
+  --color-panel-muted: var(--panel-muted);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-danger: var(--danger);
+  --color-clay: var(--clay);
+  --color-sage: var(--sage);
+}
+
+@layer base {
+  html {
+    min-width: 320px;
+    background-color: var(--canvas);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-height: 100dvh;
+    margin: 0;
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+  }
+
+  ::selection {
+    background-color: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--clay);
+    outline-offset: 3px;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff;
+    color: #111111;
+  }
+}
