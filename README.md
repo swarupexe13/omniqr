@@ -1,0 +1,114 @@
+# OmniQR
+
+**Any data. One visual language.**
+
+OmniQR is a local-first platform for turning digital information into reliable visual codes. The
+long-term goal is broader than a QR generator: standard, encrypted, artistic, image-based,
+colour, animated, and network-assisted modes should share one carefully designed encoding system.
+
+The project is being built in phases. Only features that work and are tested are presented as
+available.
+
+## Current status
+
+**Phase 1A — Classic QR is implemented in this repository.**
+
+- Enter text or a URL and get a live, standards-compliant QR code.
+- Choose error correction from L, M, Q, or H.
+- Download a PNG at 512, 1024, or 2048 px.
+- Download a vector SVG for print.
+- Everything is generated locally in the browser. There is no account, analytics, upload, or
+  server dependency.
+- Generated matrices are round-trip tested with an independent QR decoder.
+- Light and dark interfaces, keyboard-accessible controls, and a responsive layout are included.
+
+### Not implemented yet
+
+Structured QR formats, camera or image scanning, history, settings, passwords/encryption,
+artistic codes, image encoding, colour codes, animated transfer, and large-file transfer are
+**not** available. They are planned and documented in [ROADMAP.md](ROADMAP.md), not mocked in the
+interface.
+
+> **Naming note:** OmniQR is a working name. Unrelated commercial products use the same name
+> (for example, `omniqr.app` and `omniqr.in`). This project is not affiliated with them. Public
+> package and trademark use will be resolved before publishing SDKs. See
+> [the initial research log](docs/research/phase-0-initial-research.md).
+
+## Quick start
+
+Requirements: Node.js 22.12 or newer, npm 10 or newer.
+
+```bash
+git clone https://github.com/swarupexe13/omniqr.git
+cd omniqr
+npm install
+npm run dev
+```
+
+Open the local URL printed by Vite (normally `http://localhost:5173`).
+
+## Validation
+
+```bash
+npm run check
+```
+
+This runs formatting checks, ESLint, TypeScript checks, unit and integration tests, and a
+production build. The current suite is 26 automated tests: 14 in the core package and 12 in the web
+application. Exported PNGs were additionally decoded with OpenCV's independent QR detector in a
+real browser session; this is a one-off manual check, not yet a CI test. Individual commands:
+
+```bash
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
+
+## Repository layout
+
+```text
+apps/web/          React + TypeScript application and browser tests
+packages/core/     Framework-independent QR encoding and rendering primitives
+docs/              Architecture, security, protocol notes, decisions, research
+.github/workflows/ Continuous integration
+```
+
+The encoding core does not import React, browser UI, or a server framework. The first version is a
+modular monolith with no backend; a backend will only be added where a feature genuinely requires
+it.
+
+## Security and privacy
+
+- Classic QR content is encoded in the browser and is not sent anywhere by this application.
+- Exported SVG files do not contain the payload in metadata, titles, descriptions, or comments.
+- Untrusted colours and SVG metadata are validated or escaped.
+- No secrets belong in this repository or in generated history.
+- This project has **not** received a security audit. Do not describe it as audited.
+
+See [SECURITY.md](SECURITY.md) and the [initial threat model](docs/security/threat-model.md).
+
+## Design principles
+
+1. Be explicit about limits. A single QR code cannot hold gigabytes.
+2. Prefer open standards and proven libraries over custom cryptography or custom QR encoders.
+3. Keep routine processing local and bounded.
+4. Make the simple path simple; make advanced controls discoverable, not overwhelming.
+5. Never present a mock result, a fake success state, or an unverified scannability claim.
+
+## Documentation
+
+- [Architecture](docs/architecture/overview.md)
+- [Classic QR mode specification](docs/specifications/classic-qr-mode.md)
+- [Threat model](docs/security/threat-model.md)
+- [Architectural decisions](docs/decisions/)
+- [Research log](docs/research/phase-0-initial-research.md)
+- [Contributing](CONTRIBUTING.md)
+- [Roadmap](ROADMAP.md)
+- [Changelog](CHANGELOG.md)
+- [Governance](GOVERNANCE.md)
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE). Dependencies are checked for compatible licenses before
+adoption; details are recorded in the research log and decision records.

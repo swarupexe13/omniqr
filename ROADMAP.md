@@ -1,0 +1,127 @@
+# Roadmap
+
+OmniQR is developed in phases. Dates are deliberately omitted: reliability and verified behaviour
+matter more than shipping an unvalidated feature on a schedule. Each phase must leave the previous
+one stable.
+
+## Phase 0 — Foundations
+
+- [x] Initial workspace and environment inspection
+- [x] Initial naming-conflict check
+- [x] Dependency and license evaluation for the first slice
+- [x] Initial architecture and repository layout
+- [x] Initial threat model
+- [x] Classic QR mode specification
+- [x] CI for formatting, linting, typing, tests, and build
+- [ ] Broader standards and prior-art review (ongoing)
+- [ ] Independent security review (before any security-audit claim)
+
+## Phase 1 — Functional classic application
+
+### 1A — Classic QR foundation
+
+- [x] Text and URL input
+- [x] Live preview
+- [x] Error-correction controls
+- [x] PNG export at three sizes
+- [x] SVG export
+- [x] Local-only generation
+- [x] Independent decoding test
+- [x] Responsive light/dark interface
+
+### 1B — Everyday formats and scanning
+
+- [ ] Wi-Fi, contact/vCard, email, SMS, telephone, calendar, and location presets
+- [ ] Structured-input validation
+- [ ] Uploaded-image QR decoding
+- [ ] Clipboard and drag-and-drop images
+- [ ] Live camera scanning where the browser supports it
+- [ ] Safe decoded-content presentation and URL confirmation
+- [ ] PDF export
+
+### 1C — Local library and settings
+
+- [ ] Local history with IndexedDB
+- [ ] Search, filters, tags, favourites, and bulk actions
+- [ ] Privacy-preserving retention controls
+- [ ] Settings for theme, defaults, and export preferences
+- [ ] Import/export of non-sensitive settings
+- [ ] Accessibility and cross-browser test pass
+
+## Phase 2 — OmniQR Secure
+
+- [ ] Versioned encrypted payload format
+- [ ] AES-256-GCM authenticated encryption
+- [ ] Argon2id password key derivation in the browser
+- [ ] Explicit offline-vs-hosted protection models
+- [ ] Secure local decoder with wrong-password and tamper tests
+- [ ] Password-strength guidance and visibility controls
+- [ ] Threat-model update and cryptographic review
+- [ ] Unlock limits only where a real server can enforce them
+
+## Phase 3 — OmniQR Canvas
+
+- [ ] Artistic QR generation with user imagery
+- [ ] Readability assessment across independent decoders
+- [ ] Transform testing (resize, JPEG, blur, perspective, cropping)
+- [ ] CPU-first image integration
+- [ ] Experimental invisible-image encoding research
+- [ ] Dedicated decoder for any custom image format
+- [ ] Honest compatibility labels and measured limits
+
+Invisible image data under lossy compression or camera capture is a research problem, not a promise.
+It will not be labelled production-ready without reproducible evidence.
+
+## Phase 4 — Universal binary support
+
+- [ ] Arbitrary file streams with bounded memory
+- [ ] Metadata and filename preservation
+- [ ] Streaming compression and decompression limits
+- [ ] Integrity verification
+- [ ] ImageVault research for lossless digital image containers
+- [ ] Multi-file and folder support with safe path handling
+
+## Phase 5 — Advanced visual encoding
+
+- [ ] Colour barcode research and a versioned custom protocol
+- [ ] Multi-frame QR with missing-frame recovery
+- [ ] Fountain/erasure-code evaluation (including RaptorQ, RFC 6330)
+- [ ] Animation and image-sequence exports
+- [ ] Cross-device decoding benchmarks
+
+## Phase 6 — Large-file transfer
+
+- [ ] Resumable local-network transfer
+- [ ] Optional peer-to-peer/WebRTC transfer
+- [ ] Encrypted transfer and capability URLs
+- [ ] Streaming I/O and temporary-file lifecycle
+- [ ] 1 MB to 1 GB tests, then 10 GB+ where hardware permits
+- [ ] Clear distinction between embedded data and transfer invitations
+
+## Phase 7 — Ecosystem
+
+- [ ] CLI
+- [ ] Developer API and versioned protocol docs
+- [ ] TypeScript SDK and WebAssembly package
+- [ ] PWA/offline installation
+- [ ] Self-hosted deployment and Docker image
+- [ ] Optional desktop and mobile shells
+- [ ] Bulk generation from CSV
+- [ ] Optional dynamic/editable QR service
+
+## Phase 8 — Long-term research
+
+- [ ] Adaptive colour encoding
+- [ ] Automated, robust readability assessment
+- [ ] Hybrid visual/network transfer
+- [ ] Public reproducible benchmarks
+- [ ] Interoperability test suites
+- [ ] Independent academic and security review
+
+## Non-goals and constraints
+
+- No proprietary cryptography.
+- No mandatory account, cloud upload, paid API, GPU, or closed service for core functionality.
+- No claim that arbitrary data fits in one conventional QR code.
+- No automatic execution of decoded content.
+- No public deployment or package release without explicit approval.

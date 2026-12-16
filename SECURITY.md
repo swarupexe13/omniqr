@@ -1,0 +1,71 @@
+# Security policy
+
+## Supported versions
+
+| Version | Status                                       |
+| ------- | -------------------------------------------- |
+| 0.1.x   | Initial development; security fixes accepted |
+
+No version has received an independent security audit. Do not describe OmniQR as audited.
+
+## Reporting a vulnerability
+
+Please use GitHub's private vulnerability reporting for this repository:
+
+1. Open the repository's **Security** tab.
+2. Choose **Report a vulnerability**.
+3. Include the affected version/commit, reproduction steps, impact, and any suggested fix.
+
+Do not publish a working exploit, sensitive QR payload, password, private key, or personal data in
+a public issue. Do not test against systems or data you do not own.
+
+Maintainers will acknowledge a report as soon as practical, investigate it, and coordinate a fix
+and disclosure. This is a small project without a guaranteed response SLA or bug bounty.
+
+## Security scope
+
+Current security-relevant areas include:
+
+- Input handling and bounds.
+- SVG generation and escaping.
+- PNG raster generation.
+- Dependency integrity.
+- Browser-only data handling and absence of accidental uploads.
+- Future encrypted payloads, password handling, scanning, local history, image decoding, archives,
+  and network transfer.
+
+Classic QR codes are not encrypted. Anyone who can see the code can read its content. A password
+prompt in a future UI is not protection unless authenticated encryption is actually implemented.
+
+Offline encrypted payloads cannot enforce server-side password-attempt limits. Strong passwords and
+a reviewed password-based key derivation function will be required. No such feature exists yet.
+
+## Current privacy properties
+
+- The application does not send entered content to a server.
+- No analytics or account system is included.
+- Export metadata is deliberately free of the encoded payload.
+- The app requires no runtime secret or API key.
+
+These properties can change only with explicit documentation and review.
+
+## Dependency policy
+
+New dependencies must have:
+
+- A maintained release history and a compatible open-source license.
+- A clear role that justifies their size and attack surface.
+- No telemetry or unnecessary network behaviour.
+
+Dependencies are pinned through the lockfile and checked in CI. This is not a guarantee against
+supply-chain compromise.
+
+## Out of scope for this repository
+
+- Physical theft of a printed QR code.
+- A recipient voluntarily forwarding decoded content.
+- Misuse of a QR code to distribute phishing or malware.
+- Compromised user devices, browsers, or operating systems.
+- Third-party websites reached through a QR payload.
+
+Those risks still inform the threat model and future scanner safeguards.
