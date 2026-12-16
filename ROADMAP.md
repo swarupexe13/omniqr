@@ -101,7 +101,7 @@ It will not be labelled production-ready without reproducible evidence.
 
 ## Phase 7 — Ecosystem
 
-- [ ] CLI
+- [x] CLI (v1: `encode` to SVG/PNG and `decode` from PNG, fully local; further commands planned)
 - [ ] Developer API and versioned protocol docs
 - [ ] TypeScript SDK and WebAssembly package
 - [ ] PWA/offline installation

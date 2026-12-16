@@ -1,6 +1,6 @@
 {
   "name": "omniqr",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "description": "Any data. One visual language.",
@@ -35,5 +35,8 @@
   },
   "engines": {
     "node": ">=22.12.0"
+  },
+  "allowScripts": {
+    "esbuild@0.27.7": true
   }
 }

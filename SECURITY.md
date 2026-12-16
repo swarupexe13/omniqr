@@ -47,6 +47,8 @@ Current security-relevant areas include:
 - Multi-frame encoding with per-frame CRC32 verification and XOR parity erasure recovery; frames
   are validated for consistent totals, contiguous indices, and bounded parity counts before
   reassembly.
+- CLI (`@omniqr/cli`): local file reads and writes only; no network access, no telemetry, and
+  decoded payloads are printed rather than executed.
 - Dependency integrity.
 - Browser-only data handling and absence of accidental uploads.
 - Future archives and network transfer.

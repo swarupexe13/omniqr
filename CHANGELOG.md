@@ -8,8 +8,18 @@ package release.
 
 ## [Unreleased]
 
+### Planned
+
+- CLI commands beyond encode/decode (payload presets, multi-frame, batch mode).
+
+## [0.9.0] — 2026-12-16
+
 ### Added
 
+- OmniQR CLI (`@omniqr/cli`): `omniqr encode <payload>` to SVG or PNG (error-correction levels,
+  PNG size, output path) and `omniqr decode <image.png>` to recover the encoded text with the
+  independent jsQR decoder. Fully local; 22 tests including PNG round-trips and CLI
+  end-to-end runs. See ADR 0003 for packaging and codec choices.
 - Multi-frame web UI ("Frames" tab): split text into multiple QR frames with selectable parity
   count, preview and export every frame as SVG, copy the raw frame texts, and reassemble a payload
   from pasted frame texts with parity recovery of lost frames.

@@ -629,7 +629,7 @@ export function App() {
       <footer className="border-t border-line">
         <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-5 py-6 text-[12px] text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
           <p>
-            OmniQR <span aria-hidden="true">·</span> v0.8.0 <span aria-hidden="true">·</span>{' '}
+            OmniQR <span aria-hidden="true">·</span> v0.9.0 <span aria-hidden="true">·</span>{' '}
             Apache-2.0
           </p>
           <div className="flex items-center gap-4">

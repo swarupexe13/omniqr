@@ -64,6 +64,22 @@ npm run dev
 
 Open the local URL printed by Vite (normally `http://localhost:5173`).
 
+### CLI
+
+The `@omniqr/cli` package provides the same encoding and independent decoding on the command
+line. Everything runs locally; no content leaves your machine.
+
+```bash
+npm run build -w @omniqr/cli
+
+# Encode to SVG (stdout) or PNG (file)
+node packages/cli/dist/cli.js encode "https://example.com" --out qr.svg
+node packages/cli/dist/cli.js encode "https://example.com" --format png --ec H --size 1024 --out qr.png
+
+# Decode the first QR code in a PNG image
+node packages/cli/dist/cli.js decode qr.png
+```
+
 ## Validation
 
 ```bash
@@ -71,8 +87,8 @@ npm run check
 ```
 
 This runs formatting checks, ESLint, TypeScript checks, unit and integration tests, and a
-production build. The current suite is 171 automated tests: 136 in the core package and 35 in the web
-application. Exported PNGs for both a plain link and a Wi-Fi preset were additionally decoded with
+production build. The current suite is 193 automated tests: 136 in the core package, 35 in the web
+application, and 22 in the CLI package. Exported PNGs for both a plain link and a Wi-Fi preset were additionally decoded with
 OpenCV's independent QR detector in a real browser session; these are one-off manual checks, not yet
 CI tests. Individual commands:
 
@@ -88,7 +104,9 @@ npm run build
 ```text
 apps/web/          React + TypeScript application and browser tests
 packages/core/     Framework-independent QR encoding and rendering primitives
+packages/cli/      Command-line interface (encode to SVG/PNG, decode from PNG)
 docs/              Architecture, security, protocol notes, decisions, research
+scripts/           Local verification tooling
 .github/workflows/ Continuous integration
 ```
 
