@@ -51,22 +51,39 @@ server component are involved. Every scan happens entirely in the current browse
 ## Payload description (safe presentation)
 
 The decoded text is labelled with a schema hint so the user knows what kind of content was found
-before deciding to use it. The labelling is purely informational and based on common prefixes:
+before deciding to use it. Classification comes from the shared core `classifyPayload()` and is
+purely informational; labels also state honest compatibility:
 
-| Prefix / pattern    | Kind       | Label          |
-| ------------------- | ---------- | -------------- |
-| `https?://`         | `link`     | Web link       |
-| `wifi:`             | `wifi`     | Wi-Fi network  |
-| `begin:vcard`       | `contact`  | Contact card   |
-| `begin:vevent`      | `event`    | Calendar event |
-| `mailto:`           | `email`    | Email link     |
-| `smsto:`            | `sms`      | SMS link       |
-| `tel:`              | `phone`    | Phone link     |
-| `geo:`              | `location` | Location       |
-| (none of the above) | `text`     | Text           |
+| Payload / pattern                    | Kind          | Label                                        |
+| ------------------------------------ | ------------- | -------------------------------------------- |
+| `https?://…`                         | `link`        | Web link                                     |
+| `wifi:`                              | `wifi`        | Wi-Fi network                                |
+| `begin:vcard`                        | `contact`     | Contact card                                 |
+| `begin:vcalendar` / `begin:vevent`   | `event`       | Calendar event (iCalendar)                   |
+| `mailto:`                            | `email`       | Email link                                   |
+| `smsto:`                             | `sms`         | SMS link                                     |
+| `tel:`                               | `phone`       | Phone link                                   |
+| `geo:`                               | `location`    | Location                                     |
+| `omniqrsec:`                         | `secure`      | Encrypted content · OmniQR Secure            |
+| `https?://…#v1.<base64url envelope>` | `secure-link` | Password-protected link · OmniQR unlock page |
+| (none of the above)                  | `text`        | Plain text                                   |
 
 The raw decoded text is always shown in full. A copy button lets the user copy it to the clipboard
 without any transformation.
+
+## Password-protected codes in the scanner
+
+- **Mode B (`omniqrsec:`)**: the scanner displays an unlock panel with a password field and
+  show/hide control, explains that ordinary cameras show the ciphertext as-is, decrypts locally,
+  and shows the plaintext in a labelled `<pre>` region only after successful authentication.
+  Wrong, empty, malformed, or tampered inputs produce a clear error without plaintext leakage.
+- **Mode A unlock link**: the scanner detects the link and offers the same unlock panel locally,
+  in addition to the link opening the static unlock page. The unlock page (`unlock.html`) reads
+  the `#v1.` fragment or accepts a pasted envelope/unlock link.
+- **History privacy**: using a decrypted result stores the scanned ciphertext or unlock link in
+  history, never the decrypted plaintext. Plain scanned payloads are stored verbatim.
+- `Use this code` hands either raw scanned content or decrypted plaintext back to the generator;
+  decrypted text is loaded into Text mode. Nothing is opened or executed automatically.
 
 ## Privacy and security
 
@@ -88,18 +105,22 @@ clipboard"`) and never include system details, file paths, or internal state.
 - Clipboard image reading is not supported in all browsers (e.g., Firefox as of 2026). The UI
   falls back to a message with guidance to use the file picker.
 - The scanner does not read multiple QR codes in one image — only the first one `jsQR` finds.
-- No history of scanned codes is kept yet (planned for Phase 1C).
+- Camera scanning requires a secure context; clipboard and camera support varies by browser.
+- Scanner history is recorded when the user chooses to use a scanned or decrypted result, not
+  for every image merely previewed in the scanner dialog.
 
 ## Verification
 
 Automated tests cover:
 
 - Core `decodeClassicQr`: exact round-trip of generated codes, inversion handling, blank images,
-  and dimension validation.
-- Web scan adapters: unit tests for `decodeImageFile` and `decodeVideoFrame` with mocked
-  canvas/video elements (pending — integration tests for full user flows).
-- Manual verification: exported PNGs from the generator were decoded with OpenCV's independent
-  `QRCodeDetector` in a real browser session.
+  dimension validation, and strict envelope parsing/decryption failure reasons.
+- Web scan helpers: validation of file type/size/dimensions, payload classification labels, and
+  the scanner dialog flows (plain scan, Mode B wrong/right password, Mode A link, clipboard and
+  camera errors, Scan another reset, recording ciphertext-only history for decrypted results).
+- Accessibility checks for the scanner dialog, unlock panel, and `/unlock.html` page.
+- Real-browser E2E exports decoded by the independent ZXing-C++ decoder; the in-app scanner also
+  re-reads an exported artistic PNG.
 
 These tests prove payload round-trip with the same decoder used in production. They do not
 guarantee that every physical QR code in every lighting condition will scan successfully.
@@ -107,6 +128,6 @@ guarantee that every physical QR code in every lighting condition will scan succ
 ## Future work
 
 - Multi-code detection in a single image.
-- Readability score or quality indicator.
-- Batch scanning and history (Phase 1C).
+- Batch scanning UI.
 - Drag-and-drop onto the main view (currently only via the scan modal).
+- Physical-device camera compatibility matrix.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { ThemeSyncEvent, type ThemeSyncDetail } from '../lib/themeSync';
 import { MoonIcon, SunIcon } from './icons';
 
 type Theme = 'light' | 'dark';
@@ -15,6 +16,17 @@ function getInitialTheme(): Theme {
 
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
+
+  useEffect(() => {
+    const onThemeSync = (event: Event) => {
+      const detail = (event as CustomEvent<ThemeSyncDetail>).detail;
+      if (typeof detail === 'string' && detail.length > 0) {
+        setTheme(detail === 'dark' ? 'dark' : 'light');
+      }
+    };
+    window.addEventListener(ThemeSyncEvent, onThemeSync);
+    return () => window.removeEventListener(ThemeSyncEvent, onThemeSync);
+  }, []);
 
   useEffect(() => {
     const isDark = theme === 'dark';
@@ -35,7 +47,7 @@ export function ThemeToggle() {
       title={`Switch to ${nextTheme} mode`}
       aria-pressed={theme === 'dark'}
       onClick={() => setTheme(nextTheme)}
-      className="flex size-9 items-center justify-center border border-line text-ink-muted hover:border-ink/40 hover:text-ink"
+      className="theme-toggle"
     >
       {theme === 'dark' ? <SunIcon className="size-4" /> : <MoonIcon className="size-4" />}
     </button>

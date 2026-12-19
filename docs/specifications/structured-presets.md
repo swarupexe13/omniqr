@@ -106,24 +106,45 @@ geo:<latitude>,<longitude>
 
 ## Calendar event
 
-Reduced iCalendar `VEVENT` text:
+Complete RFC 5545 iCalendar object with `VCALENDAR` and one `VEVENT`:
 
 ```text
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//OmniQR//Event QR//EN
+CALSCALE:GREGORIAN
 BEGIN:VEVENT
+UID:<generated>@omniqr.local
+DTSTAMP:<UTC timestamp>
+DTSTART:<UTC timestamp or VALUE=DATE>
+DTEND:<UTC timestamp or VALUE=DATE>
 SUMMARY:<title>
-DTSTART:<UTC timestamp>
-DTEND:<UTC timestamp>
 LOCATION:<location>
 DESCRIPTION:<description>
+ORGANIZER;CN=<name>:mailto:<email>
+URL:<https://…>
 END:VEVENT
+END:VCALENDAR
 ```
 
-- Title and start time are required; end, location, and description are optional.
-- Times are converted from the browser's local time to UTC (`YYYYMMDDTHHMMSSZ`).
+- Title and start are required; end, location, description, organizer (name requires email), and
+  event URL are optional.
+- Timed wall-clock input is interpreted in the selected IANA time zone (or UTC when omitted),
+  converted to UTC (`YYYYMMDDTHHMMSSZ`), and emitted with UTC `DTSTART`/`DTEND`. DST gaps are
+  rejected; repeated fall-back times resolve to the earlier occurrence.
 - An end time before or equal to the start time is rejected.
-- Values escape `\`, `;`, `,`, and line breaks; lines are folded at 75 UTF-8 octets.
-- No `UID`, `DTSTAMP`, organiser, attendee, alarm, or RSVP fields are included. This is not a full
-  calendar invitation, and import support varies between scanner applications.
+- All-day events use `VALUE=DATE`. The UI's end date is the inclusive last day; the encoded
+  `DTEND` is the exclusive next day (a single-day event ends the following day).
+- Text values escape `\`, `;`, `,`, and line breaks; CR/LF injection is rejected. Every content
+  line, including the final `END:VCALENDAR`, ends with CRLF. Lines fold at 75 UTF-8 octets
+  without splitting characters.
+- The form shows a read-only calendar preview built from the exact payload and can download the
+  identical content as `omniqr-event.ics`.
+- The payload contains no `VTIMEZONE`, recurrence rules, alarms, attendees, attachments, or
+  `METHOD`. See the dedicated [iCalendar event specification](icalendar-event.md).
+- Phone cameras do not automatically create calendar events from the QR code; recipients need
+  a calendar-aware scanner app or must open the downloaded `.ics` file. This limitation is
+  stated in the UI.
 
 ## Validation and failure behaviour
 

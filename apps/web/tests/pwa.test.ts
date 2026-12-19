@@ -53,7 +53,8 @@ describe('PWA assets', () => {
 
   it('the service worker implements the offline strategy', () => {
     const sw = readPublic('sw.js');
-    expect(sw).toContain("const CACHE_NAME = 'omniqr-cache-v1'");
+    expect(sw).toContain("const CACHE_NAME = 'omniqr-cache-v2'");
+    expect(sw).toContain("const PRECACHE_URLS = ['/', '/unlock.html']");
     expect(sw).toContain("addEventListener('install'");
     expect(sw).toContain("addEventListener('activate'");
     expect(sw).toContain("addEventListener('fetch'");
@@ -61,6 +62,21 @@ describe('PWA assets', () => {
     // non-idempotent requests.
     expect(sw).toContain("request.method !== 'GET'");
     expect(sw).toContain('url.origin !== self.location.origin');
+    // A new cache version must delete stale caches instead of serving old shells.
+    expect(sw).toContain('key !== CACHE_NAME');
+  });
+
+  it('ships an unlock page entry that is built as its own HTML document', () => {
+    const html = readFileSync(join(webRoot, 'unlock.html'), 'utf8');
+    expect(html).toContain('id="unlock-root"');
+    expect(html).toContain('src="/src/unlock.tsx"');
+    expect(html).toContain('name="robots" content="noindex"');
+  });
+
+  it('builds both the app and the unlock page as Vite entry points', () => {
+    const config = readFileSync(join(webRoot, 'vite.config.ts'), 'utf8');
+    expect(config).toContain('index.html');
+    expect(config).toContain('unlock.html');
   });
 
   it('the HTML shell links the manifest and touch icon', () => {

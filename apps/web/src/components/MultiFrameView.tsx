@@ -12,10 +12,12 @@ import { downloadBytes, downloadQrSvg } from '../lib/download';
 import { formatNumber } from '../lib/format';
 import { buildFramesZip } from '../lib/framesZip';
 import { QrArtwork } from './QrArtwork';
-import { AlertIcon, CheckIcon, CopyIcon, DownloadIcon } from './icons';
+import { AlertIcon, CheckIcon, CopyIcon, DownloadIcon, XIcon } from './icons';
 
 interface MultiFrameViewProps {
   readonly onClose: () => void;
+  /** Optional starting text when opened from the over-capacity guidance. */
+  readonly initialText?: string;
 }
 
 type Tab = 'encode' | 'decode';
@@ -46,11 +48,11 @@ function decodeUtf8OrNull(bytes: Uint8Array): string | null {
   }
 }
 
-export function MultiFrameView({ onClose }: MultiFrameViewProps) {
+export function MultiFrameView({ onClose, initialText }: MultiFrameViewProps) {
   const [tab, setTab] = useState<Tab>('encode');
 
   // Encode state
-  const [payloadText, setPayloadText] = useState('');
+  const [payloadText, setPayloadText] = useState(initialText ?? '');
   const [parityFrames, setParityFrames] = useState(1);
   const [encodeResult, setEncodeResult] = useState<EncodeResult | null>(null);
   const [encodeError, setEncodeError] = useState<string | null>(null);
@@ -157,64 +159,63 @@ export function MultiFrameView({ onClose }: MultiFrameViewProps) {
     setPayloadTextCopied(true);
   }
 
-  const tabButtonClass = (active: boolean): string =>
-    active
-      ? 'border-b-2 border-ink font-medium text-ink'
-      : 'border-b-2 border-transparent text-ink-muted hover:text-ink';
-
   return (
-    <div className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto border border-line bg-panel text-ink shadow-xl">
-      <div className="flex items-center justify-between border-b border-line px-5 py-4">
-        <h2 id="multiframe-title" className="font-display text-lg font-semibold">
+    <div className="dialog-card dialog-card--transfer">
+      <div className="dialog-head">
+        <h2 id="multiframe-title" className="dialog-title">
           Multi-frame codes
         </h2>
         <button
           type="button"
           onClick={onClose}
-          className="border border-line px-3 py-1.5 font-mono text-[10.5px] uppercase text-ink-muted hover:border-ink/40 hover:text-ink"
+          className="icon-btn icon-btn--sm"
+          aria-label="Close"
+          title="Close"
         >
-          Close
+          <XIcon className="size-4" />
         </button>
       </div>
 
-      <div
-        role="tablist"
-        aria-label="Multi-frame mode"
-        className="flex gap-4 border-b border-line px-5"
-      >
+      <div role="tablist" aria-label="Multi-frame mode" className="tablist">
         <button
           type="button"
           role="tab"
+          id="multiframe-tab-encode"
           aria-selected={tab === 'encode'}
+          aria-controls="multiframe-panel-encode"
           onClick={() => setTab('encode')}
-          className={`py-3 font-mono text-[11px] uppercase ${tabButtonClass(tab === 'encode')}`}
+          className="tab"
         >
           Encode
         </button>
         <button
           type="button"
           role="tab"
+          id="multiframe-tab-decode"
           aria-selected={tab === 'decode'}
+          aria-controls="multiframe-panel-decode"
           onClick={() => setTab('decode')}
-          className={`py-3 font-mono text-[11px] uppercase ${tabButtonClass(tab === 'decode')}`}
+          className="tab"
         >
           Reassemble
         </button>
       </div>
 
       {tab === 'encode' ? (
-        <div className="flex flex-col gap-4 p-5">
-          <p className="max-w-[60ch] text-[12.5px] leading-5 text-ink-muted">
+        <div
+          role="tabpanel"
+          id="multiframe-panel-encode"
+          aria-labelledby="multiframe-tab-encode"
+          className="module-panel"
+        >
+          <p className="module-lede">
             Splits text into several standard QR codes. Each code carries one chunk, and optional
             parity codes let the payload be rebuilt even if some codes are lost. Everything stays on
             this device.
           </p>
 
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="multiframe-payload"
-              className="font-mono text-[10.5px] uppercase text-ink-muted"
-            >
+          <div>
+            <label htmlFor="multiframe-payload" className="module-label">
               Text to split
             </label>
             <textarea
@@ -227,23 +228,20 @@ export function MultiFrameView({ onClose }: MultiFrameViewProps) {
               }}
               rows={4}
               placeholder="Paste or type the text you want to spread across frames"
-              className="w-full resize-y border border-line bg-surface p-3 text-[13px] leading-5 outline-none focus:border-ink/40"
+              className="control-textarea"
             />
           </div>
 
-          <div className="flex flex-wrap items-end gap-4">
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="multiframe-parity"
-                className="font-mono text-[10.5px] uppercase text-ink-muted"
-              >
+          <div className="module-actions !items-end">
+            <div>
+              <label htmlFor="multiframe-parity" className="module-label">
                 Parity codes
               </label>
               <select
                 id="multiframe-parity"
                 value={parityFrames}
                 onChange={(event) => setParityFrames(Number(event.target.value))}
-                className="h-9 border border-line bg-surface px-2 text-[13px] outline-none focus:border-ink/40"
+                className="control-select !mt-0 w-auto"
               >
                 <option value={1}>1 — recover 1 lost code</option>
                 <option value={2}>2 — recover 2 lost codes</option>
@@ -254,22 +252,23 @@ export function MultiFrameView({ onClose }: MultiFrameViewProps) {
               type="button"
               onClick={() => void handleEncode()}
               disabled={payloadText.length === 0 || encodeBusy}
-              className="h-9 border border-ink bg-ink px-4 text-[12px] font-medium text-panel disabled:cursor-not-allowed disabled:opacity-40"
+              aria-busy={encodeBusy}
+              className="btn btn-primary"
             >
               {encodeBusy ? 'Generating…' : 'Generate frames'}
             </button>
           </div>
 
-          {encodeError !== null && (
-            <p role="alert" className="flex items-start gap-2 text-[12.5px] text-[#e6a58f]">
+          {encodeError !== null ? (
+            <p role="alert" className="field-error !mt-0">
               <AlertIcon className="mt-0.5 size-4 shrink-0" />
-              {encodeError}
+              <span>{encodeError}</span>
             </p>
-          )}
+          ) : null}
 
-          {encodeResult !== null && (
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-wrap items-center gap-3 border border-line bg-surface px-4 py-3 text-[12px] text-ink-muted">
+          {encodeResult !== null ? (
+            <>
+              <div className="module-summary">
                 <span>
                   {formatNumber(encodeResult.frameCount)} codes ·{' '}
                   {formatNumber(encodeResult.dataFrameCount)} data +{' '}
@@ -277,43 +276,46 @@ export function MultiFrameView({ onClose }: MultiFrameViewProps) {
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>{formatNumber(encodeResult.totalPayloadBytes)} bytes</span>
-                <button
-                  type="button"
-                  onClick={() => void downloadFramesZip()}
-                  disabled={zipBusy}
-                  className="ml-auto inline-flex items-center gap-1.5 border border-line px-2.5 py-1 font-mono text-[10px] uppercase hover:border-ink/40 hover:text-ink disabled:opacity-40"
-                >
-                  <DownloadIcon className="size-3.5" />
-                  {zipBusy ? 'Zipping…' : 'Download ZIP'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void copyFrameText()}
-                  className="inline-flex items-center gap-1.5 border border-line px-2.5 py-1 font-mono text-[10px] uppercase hover:border-ink/40 hover:text-ink"
-                >
-                  {frameTextCopied ? (
-                    <CheckIcon className="size-3.5" />
-                  ) : (
-                    <CopyIcon className="size-3.5" />
-                  )}
-                  {frameTextCopied ? 'Copied' : 'Copy frame text'}
-                </button>
+                <div className="ml-auto flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void downloadFramesZip()}
+                    disabled={zipBusy}
+                    aria-busy={zipBusy}
+                    className="btn btn-secondary btn-sm"
+                  >
+                    <DownloadIcon className="size-3.5" aria-hidden="true" />
+                    {zipBusy ? 'Zipping…' : 'Download ZIP'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void copyFrameText()}
+                    className="btn btn-secondary btn-sm"
+                  >
+                    {frameTextCopied ? (
+                      <CheckIcon className="size-3.5" aria-hidden="true" />
+                    ) : (
+                      <CopyIcon className="size-3.5" aria-hidden="true" />
+                    )}
+                    {frameTextCopied ? 'Copied' : 'Copy frame text'}
+                  </button>
+                </div>
               </div>
 
-              {zipError !== null && (
-                <p role="alert" className="flex items-start gap-2 text-[12.5px] text-[#e6a58f]">
+              {zipError !== null ? (
+                <p role="alert" className="field-error !mt-0">
                   <AlertIcon className="mt-0.5 size-4 shrink-0" />
-                  {zipError}
+                  <span>{zipError}</span>
                 </p>
-              )}
+              ) : null}
 
-              <ul className="grid gap-4 sm:grid-cols-2">
+              <ul className="module-cards">
                 {encodeResult.matrices.map((matrix, index) => {
                   const isParity = index >= encodeResult.dataFrameCount;
                   return (
-                    <li key={index} className="flex flex-col gap-2 border border-line p-3">
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-[10.5px] uppercase text-ink-muted">
+                    <li key={index} className="module-card">
+                      <div className="module-card-head">
+                        <span>
                           {isParity ? 'Parity' : 'Data'} {index + 1} / {encodeResult.frameCount}
                         </span>
                         <button
@@ -325,39 +327,43 @@ export function MultiFrameView({ onClose }: MultiFrameViewProps) {
                               `omniqr-frame-${String(index + 1).padStart(2, '0')}-of-${String(encodeResult.frameCount).padStart(2, '0')}.svg`,
                             )
                           }
-                          className="inline-flex items-center gap-1.5 border border-line px-2.5 py-1 font-mono text-[10px] uppercase hover:border-ink/40 hover:text-ink"
+                          className="btn btn-secondary btn-sm"
                         >
-                          <DownloadIcon className="size-3.5" />
+                          <DownloadIcon className="size-3.5" aria-hidden="true" />
                           SVG
                         </button>
                       </div>
-                      <QrArtwork matrix={matrix} />
+                      <div className="module-qr">
+                        <QrArtwork matrix={matrix} />
+                      </div>
                     </li>
                   );
                 })}
               </ul>
 
-              <p className="text-[12px] leading-5 text-ink-muted">
+              <p className="field-hint !mt-0">
                 Scan each code and paste its text into the Reassemble tab. With{' '}
                 {formatNumber(encodeResult.parityFrameCount)} parity code
                 {encodeResult.parityFrameCount === 1 ? '' : 's'}, up to the same number of lost
                 codes can still be rebuilt.
               </p>
-            </div>
-          )}
+            </>
+          ) : null}
         </div>
       ) : (
-        <div className="flex flex-col gap-4 p-5">
-          <p className="max-w-[60ch] text-[12.5px] leading-5 text-ink-muted">
+        <div
+          role="tabpanel"
+          id="multiframe-panel-decode"
+          aria-labelledby="multiframe-tab-decode"
+          className="module-panel"
+        >
+          <p className="module-lede">
             Paste the frame texts you collected (one per line). Order does not matter; missing
             frames are rebuilt from parity when possible.
           </p>
 
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="multiframe-frames"
-              className="font-mono text-[10.5px] uppercase text-ink-muted"
-            >
+          <div>
+            <label htmlFor="multiframe-frames" className="module-label">
               Frame texts
             </label>
             <textarea
@@ -370,73 +376,72 @@ export function MultiFrameView({ onClose }: MultiFrameViewProps) {
               }}
               rows={6}
               placeholder={'One base64 frame text per line\n…'}
-              className="w-full resize-y border border-line bg-surface p-3 font-mono text-[12px] leading-5 break-all outline-none focus:border-ink/40"
+              className="module-code mt-1 block w-full resize-y"
             />
           </div>
 
-          <div>
+          <div className="module-actions">
             <button
               type="button"
               onClick={() => void handleDecode()}
               disabled={frameText.trim().length === 0 || decodeBusy}
-              className="h-9 border border-ink bg-ink px-4 text-[12px] font-medium text-panel disabled:cursor-not-allowed disabled:opacity-40"
+              aria-busy={decodeBusy}
+              className="btn btn-primary"
             >
               {decodeBusy ? 'Reassembling…' : 'Reassemble payload'}
             </button>
           </div>
 
-          {decodeError !== null && (
-            <p role="alert" className="flex items-start gap-2 text-[12.5px] text-[#e6a58f]">
+          {decodeError !== null ? (
+            <p role="alert" className="field-error !mt-0">
               <AlertIcon className="mt-0.5 size-4 shrink-0" />
-              {decodeError}
+              <span>{decodeError}</span>
             </p>
-          )}
+          ) : null}
 
-          {decodeResult !== null && (
-            <div className="flex flex-col gap-3 border border-line bg-surface p-4">
-              <div className="flex flex-wrap items-center gap-3 text-[12px] text-ink-muted">
+          {decodeResult !== null ? (
+            <div className="module-summary">
+              <div className="flex w-full flex-wrap items-center gap-3">
                 <span>{formatNumber(decodeResult.frameCount)} frames used</span>
-                {decodeResult.recoveredFrames > 0 && (
+                {decodeResult.recoveredFrames > 0 ? (
                   <span>· {formatNumber(decodeResult.recoveredFrames)} recovered from parity</span>
-                )}
-                <div className="ml-auto flex gap-2">
-                  {decodeResult.text !== null && (
+                ) : null}
+                <div className="ml-auto flex flex-wrap gap-2">
+                  {decodeResult.text !== null ? (
                     <button
                       type="button"
                       onClick={() => void copyDecodedText()}
-                      className="inline-flex items-center gap-1.5 border border-line px-2.5 py-1 font-mono text-[10px] uppercase hover:border-ink/40 hover:text-ink"
+                      className="btn btn-secondary btn-sm"
                     >
                       {payloadTextCopied ? (
-                        <CheckIcon className="size-3.5" />
+                        <CheckIcon className="size-3.5" aria-hidden="true" />
                       ) : (
-                        <CopyIcon className="size-3.5" />
+                        <CopyIcon className="size-3.5" aria-hidden="true" />
                       )}
                       {payloadTextCopied ? 'Copied' : 'Copy text'}
                     </button>
-                  )}
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => downloadBytes(decodeResult.data, PAYLOAD_FILENAME)}
-                    className="inline-flex items-center gap-1.5 border border-line px-2.5 py-1 font-mono text-[10px] uppercase hover:border-ink/40 hover:text-ink"
+                    className="btn btn-secondary btn-sm"
                   >
-                    <DownloadIcon className="size-3.5" />
+                    <DownloadIcon className="size-3.5" aria-hidden="true" />
                     Download
                   </button>
                 </div>
               </div>
 
               {decodeResult.text !== null ? (
-                <pre className="max-h-64 overflow-auto border border-line bg-panel p-3 text-[12.5px] leading-5 whitespace-pre-wrap">
-                  {decodeResult.text}
-                </pre>
+                <pre className="module-code w-full">{decodeResult.text}</pre>
               ) : (
-                <p className="text-[12.5px] text-ink-muted">
+                <p className="field-hint !m-0 w-full">
                   The payload is binary ({formatNumber(decodeResult.data.length)} bytes). Use the
                   download button to save it.
                 </p>
               )}
             </div>
-          )}
+          ) : null}
         </div>
       )}
     </div>

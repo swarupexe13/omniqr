@@ -73,6 +73,14 @@ describe('storage', () => {
       const settings = await getSettings();
       expect(settings).toEqual(DEFAULT_SETTINGS);
     });
+
+    it('persists the unlock page URL alongside other settings', async () => {
+      expect(DEFAULT_SETTINGS.unlockPageUrl).toBe('');
+      await saveSettings({ unlockPageUrl: 'https://example.com/unlock.html' });
+      const settings = await getSettings();
+      expect(settings.unlockPageUrl).toBe('https://example.com/unlock.html');
+      expect(settings.theme).toBe(DEFAULT_SETTINGS.theme);
+    });
   });
 
   describe('history CRUD', () => {
@@ -450,6 +458,75 @@ describe('storage', () => {
       const result = await importHistory(JSON.stringify({ version: 2, entries: [] }));
       expect(result.imported).toBe(0);
       expect(result.errors).toContain('Unsupported export version');
+    });
+
+    it('accepts secure, artistic, and PDF history entries on import', async () => {
+      const baseEntry = {
+        createdAt: 1700000000000,
+        updatedAt: 1700000000000,
+        errorCorrectionLevel: 'M' as const,
+        exportSize: 1024 as const,
+        tags: [],
+        favourite: false,
+        source: 'generator' as const,
+      };
+      const result = await importHistory(
+        JSON.stringify({
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          settings: {},
+          entries: [
+            {
+              ...baseEntry,
+              id: 'secure-entry',
+              payload: 'omniqrsec:abc',
+              mode: 'secure',
+              exportFormat: 'pdf',
+            },
+            {
+              ...baseEntry,
+              id: 'artistic-entry',
+              payload: 'artistic content',
+              mode: 'artistic',
+              exportFormat: 'png',
+            },
+          ],
+        }),
+      );
+
+      expect(result.imported).toBe(2);
+      expect(result.skipped).toBe(0);
+      const entries = await queryHistory({});
+      expect(entries.map((entry) => entry.mode).sort()).toEqual(['artistic', 'secure']);
+      expect(entries.find((entry) => entry.mode === 'secure')?.exportFormat).toBe('pdf');
+    });
+
+    it('skips imported entries with modes or formats this build cannot represent', async () => {
+      const baseEntry = {
+        id: 'bad-entry',
+        createdAt: 1700000000000,
+        updatedAt: 1700000000000,
+        payload: 'anything',
+        errorCorrectionLevel: 'M',
+        exportSize: 1024,
+        tags: [],
+        favourite: false,
+        source: 'generator',
+      };
+      const result = await importHistory(
+        JSON.stringify({
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          settings: {},
+          entries: [
+            { ...baseEntry, id: 'bad-mode', mode: 'unknown-mode', exportFormat: 'png' },
+            { ...baseEntry, id: 'bad-format', mode: 'text', exportFormat: 'jpeg' },
+          ],
+        }),
+      );
+
+      expect(result.imported).toBe(0);
+      expect(result.skipped).toBe(2);
     });
   });
 

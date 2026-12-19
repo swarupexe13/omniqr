@@ -29,7 +29,7 @@ export function downloadBytes(
   triggerDownload(new Blob([copy], { type: mimeType }), filename);
 }
 
-function triggerDownload(blob: Blob, filename: string): void {
+export function triggerDownload(blob: Blob, filename: string): void {
   const objectUrl = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = objectUrl;
@@ -41,6 +41,19 @@ function triggerDownload(blob: Blob, filename: string): void {
   anchor.remove();
   // Some browsers abort an in-flight download if its blob URL is revoked too early.
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+}
+
+export function downloadIcs(payload: string, filename = 'omniqr-event.ics'): void {
+  downloadText(payload, filename, 'text/calendar;charset=utf-8');
+}
+
+export function downloadText(
+  text: string,
+  filename: string,
+  mimeType = 'text/plain;charset=utf-8',
+): void {
+  // Encode explicitly so non-ASCII text is saved as UTF-8 regardless of page charset.
+  downloadBytes(new TextEncoder().encode(text), filename, mimeType);
 }
 
 export async function downloadQrPng(

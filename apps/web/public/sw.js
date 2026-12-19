@@ -6,8 +6,8 @@
 // same-origin GETs are touched — the app has no API calls, and nothing is
 // ever sent to a server.
 
-const CACHE_NAME = 'omniqr-cache-v1';
-const PRECACHE_URLS = ['/'];
+const CACHE_NAME = 'omniqr-cache-v2';
+const PRECACHE_URLS = ['/', '/unlock.html'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

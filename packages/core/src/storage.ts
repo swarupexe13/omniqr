@@ -7,12 +7,24 @@ export interface HistoryEntry {
   readonly id: string;
   readonly createdAt: number;
   readonly updatedAt: number;
+  /** Optional user-assigned display name; never changes the encoded payload. */
+  readonly label?: string;
   readonly payload: string;
   readonly mode:
-    'text' | 'wifi' | 'contact' | 'email' | 'sms' | 'phone' | 'location' | 'event' | 'scanned';
+    | 'text'
+    | 'wifi'
+    | 'contact'
+    | 'email'
+    | 'sms'
+    | 'phone'
+    | 'location'
+    | 'event'
+    | 'secure'
+    | 'artistic'
+    | 'scanned';
   readonly errorCorrectionLevel: 'L' | 'M' | 'Q' | 'H';
   readonly exportSize: 512 | 1024 | 2048;
-  readonly exportFormat: 'png' | 'svg';
+  readonly exportFormat: 'png' | 'svg' | 'pdf';
   readonly tags: readonly string[];
   readonly favourite: boolean;
   readonly source: 'generator' | 'scanner';
@@ -22,11 +34,13 @@ export interface AppSettings {
   readonly theme: 'light' | 'dark' | 'system';
   readonly defaultErrorCorrection: 'L' | 'M' | 'Q' | 'H';
   readonly defaultExportSize: 512 | 1024 | 2048;
-  readonly defaultExportFormat: 'png' | 'svg';
+  readonly defaultExportFormat: 'png' | 'svg' | 'pdf';
   readonly historyRetentionDays: number | null;
   readonly maxHistoryEntries: number | null;
   readonly showPayloadInspector: boolean;
   readonly confirmBeforeExport: boolean;
+  /** HTTPS (or loopback HTTP for local testing) URL of the OmniQR unlock page. */
+  readonly unlockPageUrl: string;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -38,6 +52,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   maxHistoryEntries: 1000,
   showPayloadInspector: true,
   confirmBeforeExport: false,
+  unlockPageUrl: '',
 };
 
 const DB_NAME = 'omniqr';
@@ -51,9 +66,20 @@ let dbPromise: Promise<IDBDatabase> | null = null;
 function openDb(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;
 
-  dbPromise = new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
+  const factory = globalThis.indexedDB;
+  if (!factory) {
+    return Promise.reject(new Error('IndexedDB is not available in this browser.'));
+  }
 
+  let request: IDBOpenDBRequest;
+  try {
+    request = factory.open(DB_NAME, DB_VERSION);
+  } catch (error) {
+    return Promise.reject(
+      error instanceof Error ? error : new Error('IndexedDB could not be opened.'),
+    );
+  }
+  dbPromise = new Promise((resolve, reject) => {
     request.onupgradeneeded = (event) => {
       const db = request.result;
       if (event.oldVersion < 1) {
@@ -69,9 +95,17 @@ function openDb(): Promise<IDBDatabase> {
     };
 
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(new Error(`IndexedDB open failed: ${request.error?.message}`));
+    request.onerror = () => {
+      dbPromise = null;
+      reject(new Error('IndexedDB could not be opened.'));
+    };
+    request.onblocked = () => {
+      dbPromise = null;
+      reject(
+        new Error('IndexedDB is blocked by another tab. Close other OmniQR tabs and try again.'),
+      );
+    };
   });
-
   return dbPromise;
 }
 
@@ -222,8 +256,9 @@ function matchesQuery(entry: HistoryEntry, query: HistoryQuery): boolean {
   if (query.query) {
     const q = query.query.toLowerCase();
     const payload = entry.payload.toLowerCase();
+    const label = (entry.label ?? '').toLowerCase();
     const tagMatch = entry.tags.some((t) => t.toLowerCase().includes(q));
-    if (!payload.includes(q) && !tagMatch) return false;
+    if (!payload.includes(q) && !label.includes(q) && !tagMatch) return false;
   }
   if (query.modes && query.modes.length > 0 && !query.modes.includes(entry.mode)) return false;
   if (query.tags && query.tags.length > 0 && !query.tags.every((t) => entry.tags.includes(t)))
@@ -495,17 +530,28 @@ function isValidHistoryEntry(entry: unknown): entry is Omit<
     typeof e.updatedAt === 'number' &&
     typeof e.payload === 'string' &&
     typeof e.mode === 'string' &&
-    ['text', 'wifi', 'contact', 'email', 'sms', 'phone', 'location', 'event', 'scanned'].includes(
-      e.mode,
-    ) &&
+    [
+      'text',
+      'wifi',
+      'contact',
+      'email',
+      'sms',
+      'phone',
+      'location',
+      'event',
+      'secure',
+      'artistic',
+      'scanned',
+    ].includes(e.mode) &&
     typeof e.errorCorrectionLevel === 'string' &&
     ['L', 'M', 'Q', 'H'].includes(e.errorCorrectionLevel) &&
     typeof e.exportSize === 'number' &&
     [512, 1024, 2048].includes(e.exportSize) &&
     typeof e.exportFormat === 'string' &&
-    ['png', 'svg'].includes(e.exportFormat) &&
+    ['png', 'svg', 'pdf'].includes(e.exportFormat) &&
     Array.isArray(e.tags) &&
     e.tags.every((t) => typeof t === 'string') &&
+    ('label' in e ? e.label === undefined || typeof e.label === 'string' : true) &&
     typeof e.favourite === 'boolean' &&
     typeof e.source === 'string' &&
     ['generator', 'scanner'].includes(e.source)

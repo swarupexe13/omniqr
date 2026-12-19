@@ -69,6 +69,30 @@ describe('FileTransferView', () => {
     expect(screen.getAllByRole('img', { name: /generated qr code preview/i }).length).toBe(1);
   });
 
+  it('reports derived completion, coverage, and integrity metrics for an encoded file', async () => {
+    const user = userEvent.setup();
+    render(<FileTransferView onClose={() => undefined} />);
+
+    const content = new TextEncoder().encode('small file for qr transfer');
+    const file = new File([content], 'note.txt', { type: 'text/plain' });
+    fireEvent.change(screen.getByLabelText(/file \(max/i), { target: { files: [file] } });
+    await user.click(screen.getByRole('button', { name: /generate codes/i }));
+
+    expect(await screen.findByText('Encode complete')).toBeTruthy();
+    expect(screen.getByText('1 / 1 codes · 100%')).toBeTruthy();
+    expect(screen.getByText('Codes encoded')).toBeTruthy();
+    expect(screen.getByText('1 / 1')).toBeTruthy();
+    expect(screen.getByText('Payload covered')).toBeTruthy();
+    expect(screen.getByText('26 / 26 B')).toBeTruthy();
+    expect(screen.getByText('Integrity')).toBeTruthy();
+    expect(screen.getByText('SHA-256 / frame')).toBeTruthy();
+    const progress = screen.getByRole('progressbar', { name: 'Encode completion' });
+    expect(progress.getAttribute('aria-valuenow')).toBe('100');
+    expect(progress.getAttribute('aria-valuemax')).toBe('100');
+    // Only derived facts are shown: no fabricated transfer speed or ETA.
+    expect(document.body.textContent).not.toMatch(/KB\/s|Mbps|ETA|seconds? remaining/i);
+  });
+
   it('reassembles a file from pasted frame texts', async () => {
     const user = userEvent.setup();
     const content = new TextEncoder().encode('file rebuilt byte for byte');

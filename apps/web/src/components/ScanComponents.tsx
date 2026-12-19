@@ -1,6 +1,22 @@
 import type { ReactNode } from 'react';
 
 import { cn } from '../lib/cn';
+import type { ScannedKind } from '../lib/scan';
+import {
+  CalendarIcon,
+  CheckIcon,
+  CopyIcon,
+  LinkIcon,
+  LockIcon,
+  MailIcon,
+  MapPinIcon,
+  MessageIcon,
+  PhoneIcon,
+  ScanIcon,
+  ShieldIcon,
+  UserIcon,
+  WifiIcon,
+} from './icons';
 
 export interface ScanAlertProps {
   readonly tone: 'info' | 'warning' | 'error';
@@ -9,20 +25,14 @@ export interface ScanAlertProps {
 }
 
 export function ScanAlert({ tone, message, children }: ScanAlertProps) {
-  const variants = {
-    info: 'text-ink-muted bg-field border-line',
-    warning: 'text-clay bg-[color-mix(in_oklab,var(--clay)_8%,var(--field))] border-clay/40',
-    error: 'text-danger bg-[color-mix(in_oklab,var(--danger)_8%,var(--field))] border-danger/40',
+  const toneClass = {
+    info: 'callout--info',
+    warning: 'callout--warning',
+    error: 'callout--danger',
   } as const;
 
   return (
-    <div
-      className={cn(
-        'flex items-start gap-2.5 p-3 text-[12px] leading-5 border rounded-[6px]',
-        variants[tone],
-      )}
-      role={tone === 'error' ? 'alert' : 'status'}
-    >
+    <div className={cn('callout', toneClass[tone])} role={tone === 'error' ? 'alert' : 'status'}>
       {children}
       <span>{message}</span>
     </div>
@@ -30,54 +40,66 @@ export function ScanAlert({ tone, message, children }: ScanAlertProps) {
 }
 
 export interface ScanResultCardProps {
-  readonly kind:
-    'link' | 'wifi' | 'contact' | 'event' | 'email' | 'sms' | 'phone' | 'location' | 'text';
+  readonly kind: ScannedKind;
   readonly label: string;
   readonly rawText: string;
   readonly onCopy: () => void;
+  /** Optional feedback shown next to the copy button. */
+  readonly copied?: boolean;
 }
 
-const KIND_ICONS: Record<ScanResultCardProps['kind'], string> = {
-  link: '🔗',
-  wifi: '📶',
-  contact: '👤',
-  event: '📅',
-  email: '✉️',
-  sms: '💬',
-  phone: '📞',
-  location: '📍',
-  text: '📝',
-};
+function KindIcon({ kind }: { readonly kind: ScannedKind }) {
+  switch (kind) {
+    case 'link':
+      return <LinkIcon className="size-4" />;
+    case 'wifi':
+      return <WifiIcon className="size-4" />;
+    case 'contact':
+      return <UserIcon className="size-4" />;
+    case 'event':
+      return <CalendarIcon className="size-4" />;
+    case 'email':
+      return <MailIcon className="size-4" />;
+    case 'sms':
+      return <MessageIcon className="size-4" />;
+    case 'phone':
+      return <PhoneIcon className="size-4" />;
+    case 'location':
+      return <MapPinIcon className="size-4" />;
+    case 'secure':
+      return <LockIcon className="size-4" />;
+    case 'secure-link':
+      return <ShieldIcon className="size-4" />;
+    default:
+      return <ScanIcon className="size-4" />;
+  }
+}
 
-export function ScanResultCard({ kind, label, rawText, onCopy }: ScanResultCardProps) {
+export function ScanResultCard({
+  kind,
+  label,
+  rawText,
+  onCopy,
+  copied = false,
+}: ScanResultCardProps) {
   return (
-    <div className="border border-line bg-field rounded-[8px] p-3">
-      <div className="flex items-start gap-2">
-        <span className="text-[20px] shrink-0" aria-hidden="true">
-          {KIND_ICONS[kind]}
+    <div className="scan-result">
+      <div className="scan-result-head">
+        <span className="scan-result-icon" aria-hidden="true">
+          <KindIcon kind={kind} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-medium text-ink">{label}</p>
-          <p className="mt-1 font-mono text-[11px] leading-5 text-ink-muted break-all">{rawText}</p>
+          <p className="scan-result-label">{label}</p>
+          <p className="scan-result-raw">{rawText}</p>
         </div>
         <button
           type="button"
           onClick={onCopy}
-          className="mt-0.5 shrink-0 h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field hover:text-ink"
+          className="icon-btn icon-btn--sm shrink-0"
           aria-label="Copy raw content"
+          title="Copy raw content"
         >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="size-4"
-          >
-            <rect x="9" y="9" width="11" height="11" rx="1" />
-            <path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1" />
-          </svg>
+          {copied ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
         </button>
       </div>
     </div>
@@ -105,16 +127,15 @@ export function ScanButton({
       disabled={disabled || busy}
       aria-busy={busy}
       className={cn(
-        'inline-flex items-center justify-center gap-2 h-10 px-3 font-mono text-[12px] disabled:cursor-not-allowed disabled:opacity-45',
-        isSecondary
-          ? 'border border-line bg-surface text-ink hover:bg-field'
-          : 'border border-line bg-surface text-ink hover:bg-field',
+        'btn btn-mono',
+        isSecondary ? 'btn-secondary' : 'btn-primary',
+        'min-h-10',
         className,
       )}
       {...props}
     >
       {icon && (
-        <span className="size-4" aria-hidden="true">
+        <span className="inline-flex size-4 items-center justify-center" aria-hidden="true">
           {icon}
         </span>
       )}

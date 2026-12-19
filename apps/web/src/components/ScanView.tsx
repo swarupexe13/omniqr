@@ -1,17 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { addHistoryEntry } from '@omniqr/core';
+import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
 
 import { decodeImageFile, decodeVideoFrame } from '../lib/imageScan';
 import {
   describeCameraError,
   describeScannedPayload,
-  isSupportedImageFile,
   MAX_IMAGE_DIMENSION,
   ScanError,
   SCAN_ACCEPT,
+  validateScanFile,
 } from '../lib/scan';
+import { cn } from '../lib/cn';
 
-import { AlertIcon, CameraIcon, ClipboardIcon, ScanIcon, UploadIcon } from './icons';
+import { AlertIcon, CameraIcon, ClipboardIcon, ScanIcon, UploadIcon, XIcon } from './icons';
 import { ScanAlert, ScanButton, ScanResultCard } from './ScanComponents';
+import { UnlockPanel } from './UnlockPanel';
 
 interface ScanViewProps {
   readonly onPayloadDecoded: (text: string) => void;
@@ -27,16 +30,20 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
     kind: ReturnType<typeof describeScannedPayload>['kind'];
   } | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const scanLoopRef = useRef<number | null>(null);
+  const scanFrameRef = useRef<number | null>(null);
+  const scanLoopRef = useRef<(() => void) | null>(null);
 
   function stopCamera(): void {
-    if (scanLoopRef.current !== null) {
-      cancelAnimationFrame(scanLoopRef.current);
-      scanLoopRef.current = null;
+    if (scanFrameRef.current !== null) {
+      cancelAnimationFrame(scanFrameRef.current);
+      scanFrameRef.current = null;
     }
     const stream = videoRef.current?.srcObject as MediaStream | null;
     if (stream) {
@@ -51,18 +58,20 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
     setFile(null);
     setResult(null);
     setCameraError(null);
+    setCopied(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
   }
 
-  async function handleFilePicked(files: FileList | null): Promise<void> {
+  function handleFilePicked(files: FileList | null): void {
     const picked = files?.[0];
     if (!picked) return;
 
     try {
-      validateFile(picked);
-      setFile(picked);
+      validateScanFile(picked);
+      setCameraError(null);
       setResult(null);
-      await decodeFile(picked);
+      setCopied(false);
+      setFile(picked);
     } catch (error: unknown) {
       setResult(null);
       if (error instanceof ScanError) {
@@ -73,20 +82,15 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
     }
   }
 
-  function validateFile(file: File): void {
-    if (!isSupportedImageFile(file)) {
-      throw new ScanError('Choose a PNG, JPEG, WebP, GIF, or BMP image.');
-    }
-    if (file.size === 0) {
-      throw new ScanError('This image file is empty.');
-    }
-    if (file.size > 20 * 1024 * 1024) {
-      throw new ScanError('This image is larger than 20 MB. Choose a smaller image.');
-    }
+  function handleDrop(event: DragEvent<HTMLLabelElement>): void {
+    event.preventDefault();
+    setDragging(false);
+    handleFilePicked(event.dataTransfer.files);
   }
 
   const decodeFile = useCallback(async (file: File): Promise<void> => {
     setScanning(true);
+    setCameraError(null);
     try {
       const text = await decodeImageFile(file);
       if (text) {
@@ -95,6 +99,13 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
       } else {
         setCameraError('No readable QR code was found in this image.');
       }
+    } catch (error: unknown) {
+      setResult(null);
+      setCameraError(
+        error instanceof ScanError
+          ? error.message
+          : 'This image could not be read. Try another PNG, JPEG, WebP, GIF, or BMP image.',
+      );
     } finally {
       setScanning(false);
     }
@@ -102,11 +113,22 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
 
   const scanLoop = useCallback((): void => {
     if (!videoRef.current || !canvasRef.current || videoRef.current.readyState < 2) {
-      scanLoopRef.current = requestAnimationFrame(scanLoop);
+      scanFrameRef.current = requestAnimationFrame(() => scanLoopRef.current?.());
       return;
     }
 
-    const text = decodeVideoFrame(videoRef.current, canvasRef.current);
+    let text: string | null;
+    try {
+      text = decodeVideoFrame(videoRef.current, canvasRef.current);
+    } catch (error: unknown) {
+      stopCamera();
+      setCameraError(
+        error instanceof ScanError
+          ? error.message
+          : 'Camera frames could not be read. Try uploading an image instead.',
+      );
+      return;
+    }
     if (text) {
       stopCamera();
       const desc = describeScannedPayload(text);
@@ -114,13 +136,21 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
       return;
     }
 
-    scanLoopRef.current = requestAnimationFrame(scanLoop);
+    scanFrameRef.current = requestAnimationFrame(() => scanLoopRef.current?.());
   }, []);
+
+  useEffect(() => {
+    scanLoopRef.current = scanLoop;
+    return () => {
+      scanLoopRef.current = null;
+    };
+  }, [scanLoop]);
 
   const startCamera = useCallback(async (): Promise<void> => {
     stopCamera();
     setCameraError(null);
     setResult(null);
+    setCameraReady(false);
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -159,7 +189,7 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
           if (type.startsWith('image/')) {
             const blob = await item.getType(type);
             const file = new File([blob], 'clipboard.png', { type });
-            validateFile(file);
+            validateScanFile(file);
             await decodeFile(file);
             return;
           }
@@ -183,14 +213,55 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
   }, [decodeFile]);
 
   function copyResult(): void {
-    if (result) {
-      navigator.clipboard.writeText(result.text);
+    if (!result) return;
+    const clipboard = navigator.clipboard;
+    if (!clipboard?.writeText) {
+      setCameraError(
+        'Copy was blocked by the browser. Select the text above and copy it manually.',
+      );
+      return;
     }
+    void clipboard
+      .writeText(result.text)
+      .then(() => {
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1600);
+      })
+      .catch(() => {
+        setCameraError(
+          'Copy was blocked by the browser. Select the text above and copy it manually.',
+        );
+      });
+  }
+
+  function recordScanHistory(payload: string): void {
+    // Scanner history is best-effort: a blocked IndexedDB must not stop a scan result.
+    void addHistoryEntry({
+      payload,
+      mode: 'scanned',
+      errorCorrectionLevel: 'M',
+      exportSize: 1024,
+      exportFormat: 'png',
+      tags: [],
+      favourite: false,
+      source: 'scanner',
+    }).catch(() => undefined);
   }
 
   function useResult(): void {
     if (result) {
+      recordScanHistory(result.text);
       onPayloadDecoded(result.text);
+      onClose();
+    }
+  }
+
+  function useDecryptedText(text: string): void {
+    if (result) {
+      // Keep decrypted secrets out of local history: record the scanned
+      // ciphertext (or unlock link) instead of the plaintext.
+      recordScanHistory(result.text);
+      onPayloadDecoded(text);
       onClose();
     }
   }
@@ -219,82 +290,74 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
 
   useEffect(() => {
     if (file) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- async image decode updates scan status
       decodeFile(file);
     }
   }, [file, decodeFile]);
 
   const modeButtons = [
-    { id: 'file', label: 'Upload image', icon: <UploadIcon className="size-4" />, disabled: false },
-    {
-      id: 'clipboard',
-      label: 'From clipboard',
-      icon: <ClipboardIcon className="size-4" />,
-      disabled: false,
-    },
-    {
-      id: 'camera',
-      label: 'Live camera',
-      icon: <CameraIcon className="size-4" />,
-      disabled: false,
-    },
+    { id: 'file', label: 'Upload image', icon: <UploadIcon className="size-4" /> },
+    { id: 'clipboard', label: 'From clipboard', icon: <ClipboardIcon className="size-4" /> },
+    { id: 'camera', label: 'Live camera', icon: <CameraIcon className="size-4" /> },
   ] as const;
 
+  const isStreaming =
+    (mode === 'camera' && cameraReady && !result) ||
+    (mode === 'file' && scanning) ||
+    (mode === 'clipboard' && scanning);
+  const isIdle =
+    mode === 'file'
+      ? !scanning && !result && !file
+      : mode === 'clipboard'
+        ? !scanning && !result
+        : !cameraReady && !scanning && !result;
+  const liveLabel = result
+    ? 'Detected'
+    : scanning
+      ? 'Scanning'
+      : mode === 'camera' && cameraReady
+        ? 'Live'
+        : 'Ready';
+
   return (
-    <div className="flex flex-col h-full max-h-[85vh] w-full max-w-[480px] mx-auto">
-      <header className="flex items-center justify-between gap-4 border-b border-line p-4">
-        <h2 className="font-display text-xl font-medium">Scan a QR code</h2>
+    <div className="dialog-card scan-view">
+      <div className="dialog-head">
+        <h2 id="scan-title" className="dialog-title">
+          Scan a QR code
+        </h2>
         <button
           type="button"
           onClick={onClose}
-          className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field"
+          className="icon-btn icon-btn--sm"
           aria-label="Close scanner"
+          title="Close scanner"
         >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            className="size-5"
-          >
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
+          <XIcon className="size-4" />
         </button>
-      </header>
+      </div>
 
-      <div className="border-b border-line p-4">
-        <div className="flex items-center gap-2" role="radiogroup" aria-label="Scan source">
-          {modeButtons.map(({ id, label, icon, disabled }) => (
+      <div className="dialog-body scan-body">
+        <div className="scan-modes" role="radiogroup" aria-label="Scan source">
+          {modeButtons.map(({ id, label, icon }) => (
             <button
               key={id}
               type="button"
               role="radio"
               aria-checked={mode === id}
-              disabled={disabled}
               onClick={() => {
                 clear();
                 setMode(id);
               }}
-              className={`
-                flex-1 flex items-center justify-center gap-2 h-9 px-2 border rounded-[6px]
-                font-mono text-[11px] transition-colors
-                ${
-                  mode === id
-                    ? 'border-clay bg-field text-ink'
-                    : disabled
-                      ? 'border-line/40 bg-surface text-ink-muted/50 cursor-not-allowed'
-                      : 'border-line bg-surface text-ink-muted hover:bg-field'
-                }
-              `}
+              className="scan-mode-btn"
             >
-              <span aria-hidden="true">{icon}</span>
+              <span aria-hidden="true" className="inline-flex">
+                {icon}
+              </span>
               {label}
             </button>
           ))}
         </div>
-      </div>
 
-      <main className="flex-1 overflow-auto p-4">
         {cameraError ? (
           <ScanAlert
             tone="error"
@@ -303,24 +366,122 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
           />
         ) : null}
 
+        <div className={cn('scan-viewport', isIdle && 'is-idle')}>
+          {mode === 'camera' ? (
+            <>
+              <video
+                ref={videoRef}
+                playsInline
+                muted
+                onLoadedData={() => setCameraReady(true)}
+                aria-hidden="true"
+              />
+              {!cameraReady ? (
+                <div className="scan-viewport-copy">
+                  <strong>Starting camera…</strong>
+                  <span>Allow camera access when your browser asks.</span>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <div className="scan-viewport-copy">
+              {mode === 'file' ? (
+                scanning ? (
+                  <>
+                    <strong>Scanning…</strong>
+                    <span>Reading pixels and looking for a QR code in this tab.</span>
+                  </>
+                ) : result ? (
+                  <>
+                    <strong>QR code detected</strong>
+                    <span>Decoded locally. Review the result below.</span>
+                  </>
+                ) : file ? (
+                  <>
+                    <strong>Image ready</strong>
+                    <span>{file.name}</span>
+                  </>
+                ) : (
+                  <>
+                    <strong>Awaiting an image</strong>
+                    <span>
+                      Choose an image or drop it above. Detection runs only on pixels you provide.
+                    </span>
+                  </>
+                )
+              ) : scanning ? (
+                <>
+                  <strong>Reading clipboard…</strong>
+                  <span>Looking for an image on your clipboard.</span>
+                </>
+              ) : result ? (
+                <>
+                  <strong>QR code detected</strong>
+                  <span>Decoded locally from the clipboard image.</span>
+                </>
+              ) : (
+                <>
+                  <strong>Clipboard image</strong>
+                  <span>Copy a QR image, then OmniQR reads it directly in this tab.</span>
+                </>
+              )}
+            </div>
+          )}
+
+          <span className={cn('scan-live-badge', isStreaming && 'is-streaming')}>
+            <span className="scan-live-dot" aria-hidden="true" />
+            {liveLabel}
+          </span>
+
+          <div className="scan-frame" aria-hidden="true">
+            <span className="scan-frame-corner scan-frame-corner--tl" />
+            <span className="scan-frame-corner scan-frame-corner--tr" />
+            <span className="scan-frame-corner scan-frame-corner--bl" />
+            <span className="scan-frame-corner scan-frame-corner--br" />
+            <span className="scan-beam" />
+          </div>
+
+          {mode === 'camera' && cameraReady && !result ? (
+            <div className="scan-viewport-actions">
+              <span className="scan-live-badge">
+                <ScanIcon className="size-3" />
+                Frame scan
+              </span>
+            </div>
+          ) : null}
+        </div>
+
         {mode === 'file' && (
-          <div className="flex flex-col items-center gap-4">
-            <label className="w-full">
+          <div className="flex flex-col gap-3">
+            <label
+              className={cn('scan-dropzone', dragging && 'is-dragging')}
+              onDragOver={(event) => {
+                event.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={(event) => {
+                if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                setDragging(false);
+              }}
+              onDrop={handleDrop}
+            >
               <input
                 ref={fileInputRef}
+                id="scan-file"
                 type="file"
                 accept={SCAN_ACCEPT}
-                onChange={(e) => handleFilePicked(e.target.files)}
+                onChange={(event) => {
+                  handleFilePicked(event.target.files);
+                  event.target.value = '';
+                }}
                 className="sr-only"
                 aria-label="Choose an image file"
               />
-              <div className="border-2 border-dashed border-line bg-surface rounded-[8px] p-10 text-center w-full cursor-pointer hover:border-clay/50 transition-colors">
-                <UploadIcon className="size-12 mx-auto text-ink-muted" aria-hidden="true" />
-                <p className="mt-3 text-ink-muted">Drag an image here or click to choose</p>
-                <p className="mt-1 font-mono text-[11px] text-ink-muted/70">
-                  PNG, JPEG, WebP, GIF, BMP · up to 20 MB · {MAX_IMAGE_DIMENSION} px max
-                </p>
-              </div>
+              <span className="scan-dropzone-icon" aria-hidden="true">
+                <UploadIcon className="size-5" />
+              </span>
+              <strong>Drag an image here or click to choose</strong>
+              <span>PNG, JPEG, WebP, GIF, BMP · up to 20 MB · {MAX_IMAGE_DIMENSION} px max</span>
             </label>
             {file && !result && (
               <ScanButton
@@ -336,11 +497,9 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
         )}
 
         {mode === 'clipboard' && (
-          <div className="flex flex-col items-center gap-4 text-center">
-            <ClipboardIcon className="size-12 mx-auto text-ink-muted" aria-hidden="true" />
-            <p className="text-ink-muted">Reading the clipboard…</p>
+          <div className="scan-result-actions">
             {scanning && (
-              <ScanButton busy={true} disabled>
+              <ScanButton busy disabled>
                 Scanning…
               </ScanButton>
             )}
@@ -353,37 +512,51 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
         )}
 
         {mode === 'camera' && (
-          <div className="flex flex-col items-center gap-4">
-            <div className="relative w-full max-w-[400px] aspect-square bg-field rounded-[8px] overflow-hidden">
-              <video
-                ref={videoRef}
-                playsInline
-                muted
-                className="w-full h-full object-cover"
-                aria-hidden="true"
-              />
-              {videoRef.current?.readyState !== 4 && (
-                <div className="absolute inset-0 flex items-center justify-center bg-field/80">
-                  <span className="text-ink-muted">Starting camera…</span>
-                </div>
-              )}
-            </div>
-            <p className="font-mono text-[11px] text-ink-muted/70 text-center max-w-[360px]">
-              Point the camera at a QR code. The scan runs entirely in this tab — no images leave
-              your device.
-            </p>
-          </div>
+          <p className="field-hint !mt-0 text-center">
+            Point the camera at a QR code. The scan runs entirely in this tab — no images leave your
+            device.
+          </p>
         )}
 
-        {result && (
-          <div className="mt-4 flex flex-col gap-3">
+        {result && (result.kind === 'secure' || result.kind === 'secure-link') && (
+          <div className="flex flex-col gap-3">
             <ScanResultCard
               kind={result.kind}
               label={describeScannedPayload(result.text).label}
               rawText={result.text}
               onCopy={copyResult}
+              copied={copied}
             />
-            <div className="flex gap-2">
+            {result.kind === 'secure-link' ? (
+              <p className="field-hint !mt-0">
+                This link carries encrypted content for an OmniQR unlock page. Enter its password
+                below to decrypt the content in this tab.
+              </p>
+            ) : (
+              <p className="field-hint !mt-0">
+                Ordinary cameras show this encrypted text as-is. Enter the password below to decrypt
+                it in this tab.
+              </p>
+            )}
+            <UnlockPanel key={result.text} input={result.text} onUseText={useDecryptedText} />
+            <div className="scan-result-actions">
+              <ScanButton className="flex-1" variant="secondary" onClick={clear}>
+                Scan another
+              </ScanButton>
+            </div>
+          </div>
+        )}
+
+        {result && result.kind !== 'secure' && result.kind !== 'secure-link' && (
+          <div className="flex flex-col gap-3">
+            <ScanResultCard
+              kind={result.kind}
+              label={describeScannedPayload(result.text).label}
+              rawText={result.text}
+              onCopy={copyResult}
+              copied={copied}
+            />
+            <div className="scan-result-actions">
               <ScanButton className="flex-1" onClick={useResult}>
                 Use this code
               </ScanButton>
@@ -393,13 +566,11 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
             </div>
           </div>
         )}
-      </main>
+      </div>
 
-      <footer className="border-t border-line p-4">
-        <p className="font-mono text-[10px] text-ink-muted text-center">
-          Scanning happens locally in your browser. No image is uploaded.
-        </p>
-      </footer>
+      <div className="scan-foot">
+        Scanning happens locally in your browser. No image is uploaded.
+      </div>
     </div>
   );
 }

@@ -1,15 +1,21 @@
 import {
+  analyzeQrByteCapacity,
   buildContactPayload,
   buildEmailPayload,
   buildEventPayload,
   buildGeoPayload,
   buildPhonePayload,
   buildSmsPayload,
+  buildUnlockUrl,
   buildWifiPayload,
+  describeQrOverflow,
   encryptString,
+  ENCRYPTED_MAGIC,
+  inspectUnlockOrigin,
   OmniQrError,
-  type WifiSecurity,
   type ErrorCorrectionLevel,
+  type QrCapacityAnalysis,
+  type WifiSecurity,
 } from '@omniqr/core';
 
 export type StructuredMode =
@@ -176,17 +182,36 @@ export interface EventValues {
   readonly title: string;
   readonly start: string;
   readonly end: string;
+  readonly allDay: boolean;
+  readonly timeZone: string;
   readonly location: string;
   readonly description: string;
+  readonly organizerName: string;
+  readonly organizerEmail: string;
+  readonly url: string;
 }
 
 export const INITIAL_EVENT: EventValues = {
   title: '',
   start: '',
   end: '',
+  allDay: false,
+  timeZone: '',
   location: '',
   description: '',
+  organizerName: '',
+  organizerEmail: '',
+  url: '',
 };
+
+/** Best-effort browser IANA time zone for prefilling the event form. */
+export function defaultEventTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
 
 export function buildEvent(values: EventValues): PresetResult {
   if (values.title.trim().length === 0 || values.start.length === 0) return INCOMPLETE;
@@ -194,68 +219,234 @@ export function buildEvent(values: EventValues): PresetResult {
   return attempt(() =>
     buildEventPayload({
       title: values.title,
-      start: new Date(values.start),
-      end: values.end ? new Date(values.end) : undefined,
+      // All-day values are calendar dates (YYYY-MM-DD); timed values are wall-clock
+      // strings interpreted in the supplied IANA zone by the core builder.
+      start: values.allDay ? values.start.slice(0, 10) : values.start,
+      end: values.end ? (values.allDay ? values.end.slice(0, 10) : values.end) : undefined,
+      allDay: values.allDay,
+      timeZone: values.allDay ? undefined : values.timeZone.trim() || undefined,
       location: values.location,
       description: values.description,
+      organizerName: values.organizerName,
+      organizerEmail: values.organizerEmail,
+      url: values.url,
     }),
   );
 }
 
+export type SecureMode = 'link' | 'offline';
+
 export interface SecureValues {
-  readonly payload: string;
+  /** `offline` = omniqrsec: envelope (OmniQR scanner); `link` = HTTPS unlock-page URL. */
+  readonly mode: SecureMode;
+  readonly content: string;
   readonly password: string;
   readonly confirmPassword: string;
+  readonly unlockPageUrl: string;
 }
 
 export const INITIAL_SECURE: SecureValues = {
-  payload: '',
+  mode: 'offline',
+  content: '',
   password: '',
   confirmPassword: '',
+  unlockPageUrl: '',
 };
 
-export async function buildSecure(values: SecureValues): Promise<PresetResult> {
-  if (values.payload.trim().length === 0) return INCOMPLETE;
-  if (values.password.length === 0) return INCOMPLETE;
+export interface SecureReadiness {
+  /** True when every field is present and the payload fits at this recovery level. */
+  readonly ready: boolean;
+  /** Actionable validation or capacity error, or null when there is nothing to report. */
+  readonly error: string | null;
+  /** Neutral guidance shown while the draft is incomplete. */
+  readonly hint: string | null;
+  readonly capacity: QrCapacityAnalysis | null;
+  /** Exact payload length (UTF-8 bytes) the final QR will carry, when computable. */
+  readonly payloadBytes: number | null;
+  /** Mode A unlock URL shape (placeholder ciphertext is not included). */
+  readonly unlockOrigin: string | null;
+  readonly isLoopback: boolean;
+}
+
+/**
+ * Length in characters of the unpadded base64url encoding of `byteLength`
+ * bytes. The AES-GCM envelope has a fixed overhead, so the encrypted payload
+ * length is known before Argon2id runs.
+ */
+export function base64UrlLength(byteLength: number): number {
+  const full = Math.floor(byteLength / 3) * 4;
+  const remainder = byteLength % 3;
+  const tail = remainder === 0 ? 0 : remainder + 1;
+  return full + tail;
+}
+
+/** Exact envelope and Mode A URL lengths for a given plaintext. */
+export function securePayloadSizes(
+  values: Pick<SecureValues, 'content' | 'mode' | 'unlockPageUrl'>,
+): {
+  readonly envelopeBytes: number;
+  readonly unlockOrigin: string | null;
+  readonly isLoopback: boolean;
+  readonly unlockOriginError: string | null;
+} {
+  const plainBytes = new TextEncoder().encode(values.content).byteLength;
+  // version (1) + salt (16) + nonce (12) + ciphertext + tag (16) = 45 + plaintext
+  const binaryBytes = 1 + 16 + 12 + plainBytes + 16;
+  const bodyChars = base64UrlLength(binaryBytes);
+  const envelopeBytes = ENCRYPTED_MAGIC.length + bodyChars;
+
+  if (values.mode !== 'link') {
+    return {
+      envelopeBytes,
+      unlockOrigin: null,
+      isLoopback: false,
+      unlockOriginError: null,
+    };
+  }
+
+  const origin = inspectUnlockOrigin(values.unlockPageUrl);
+  if (!origin.valid) {
+    return {
+      envelopeBytes,
+      unlockOrigin: null,
+      isLoopback: origin.isLoopback,
+      unlockOriginError: origin.error ?? 'Enter a valid unlock page URL.',
+    };
+  }
+
+  // `${origin}#v1.${body}`: '#' + 'v1.' is 4 ASCII characters.
+  return {
+    envelopeBytes,
+    unlockOrigin: origin.normalizedUrl,
+    isLoopback: origin.isLoopback,
+    unlockOriginError: null,
+  };
+}
+
+/**
+ * Validates a secure draft and preflights exact byte capacity without running
+ * Argon2id or encrypting anything. Used for live guidance and to refuse
+ * over-capacity links instead of truncating them.
+ */
+export function checkSecureReadiness(
+  values: SecureValues,
+  errorCorrectionLevel: ErrorCorrectionLevel,
+): SecureReadiness {
+  const base = {
+    capacity: null,
+    payloadBytes: null,
+    unlockOrigin: null,
+    isLoopback: false,
+  } as const;
+
+  if (values.mode === 'link') {
+    const origin = inspectUnlockOrigin(values.unlockPageUrl);
+    if (values.unlockPageUrl.trim().length > 0 && !origin.valid) {
+      return {
+        ...base,
+        ready: false,
+        error: origin.error ?? 'Enter a valid unlock page URL.',
+        hint: null,
+        isLoopback: origin.isLoopback,
+      };
+    }
+  }
+
+  if (values.content.trim().length === 0) {
+    return { ...base, ready: false, error: null, hint: 'Enter the content to encrypt.' };
+  }
+
+  if (values.mode === 'link' && values.unlockPageUrl.trim().length === 0) {
+    return {
+      ...base,
+      ready: false,
+      error: null,
+      hint: 'Enter the HTTPS address of the OmniQR unlock page to build a smartphone link.',
+    };
+  }
+
+  if (values.password.length === 0) {
+    return { ...base, ready: false, error: null, hint: 'Enter a password to encrypt the content.' };
+  }
+  if (values.confirmPassword.length === 0) {
+    return { ...base, ready: false, error: null, hint: 'Re-enter the password to confirm it.' };
+  }
   if (values.password !== values.confirmPassword) {
-    return { payload: '', error: 'Passwords do not match' };
+    return { ...base, ready: false, error: 'Passwords do not match.', hint: null };
   }
+
+  const sizes = securePayloadSizes(values);
+  if (values.mode === 'link' && sizes.unlockOriginError !== null) {
+    return {
+      ...base,
+      ready: false,
+      error: sizes.unlockOriginError,
+      hint: null,
+      isLoopback: sizes.isLoopback,
+    };
+  }
+
+  const payloadBytes =
+    values.mode === 'link' && sizes.unlockOrigin !== null
+      ? sizes.unlockOrigin.length + 4 + (sizes.envelopeBytes - ENCRYPTED_MAGIC.length)
+      : sizes.envelopeBytes;
+  const capacity = analyzeQrByteCapacity(payloadBytes, errorCorrectionLevel);
+
+  if (!capacity.fits) {
+    const overflow = describeQrOverflow(capacity);
+    const alternate =
+      values.mode === 'link'
+        ? ' Mode B (Offline encrypted) produces a shorter payload that OmniQR’s scanner can unlock.'
+        : '';
+    return {
+      ready: false,
+      error: `${overflow}${alternate}`,
+      hint: null,
+      capacity,
+      payloadBytes,
+      unlockOrigin: sizes.unlockOrigin,
+      isLoopback: sizes.isLoopback,
+    };
+  }
+
+  return {
+    ready: true,
+    error: null,
+    hint: null,
+    capacity,
+    payloadBytes,
+    unlockOrigin: sizes.unlockOrigin,
+    isLoopback: sizes.isLoopback,
+  };
+}
+
+/**
+ * Encrypts content with AES-256-GCM + Argon2id and returns the exact QR
+ * payload: either a Mode A smartphone unlock URL (`…/unlock.html#v1.<body>`) or
+ * a Mode B `omniqrsec:` envelope. Never truncates; over-capacity drafts fail
+ * validation before Argon2id runs.
+ */
+export async function buildSecurePayload(
+  values: SecureValues,
+  errorCorrectionLevel: ErrorCorrectionLevel = 'M',
+): Promise<PresetResult> {
+  const readiness = checkSecureReadiness(values, errorCorrectionLevel);
+  if (!readiness.ready) {
+    return { payload: '', error: readiness.error };
+  }
+
   try {
-    const encrypted = await encryptString(values.payload, values.password);
-    return { payload: encrypted, error: null };
-  } catch {
-    return { payload: '', error: 'Encryption failed. Try again.' };
+    const envelope = await encryptString(values.content, values.password);
+    const payload =
+      values.mode === 'link' ? buildUnlockUrl(envelope, values.unlockPageUrl) : envelope;
+    return { payload, error: null };
+  } catch (error) {
+    return {
+      payload: '',
+      error:
+        error instanceof OmniQrError
+          ? error.message
+          : 'Encryption failed in this browser. Check the fields and try again.',
+    };
   }
-}
-
-export interface ArtisticValues {
-  readonly payload: string;
-  readonly errorCorrectionLevel: ErrorCorrectionLevel;
-  readonly imageFile: File | null;
-  readonly imagePreview: string | null;
-  readonly scale: number;
-  readonly offsetX: number;
-  readonly offsetY: number;
-  readonly cornerRadius: number;
-  readonly opacity: number;
-  readonly protectQuietZone: boolean;
-}
-
-export const INITIAL_ARTISTIC: ArtisticValues = {
-  payload: '',
-  errorCorrectionLevel: 'H',
-  imageFile: null,
-  imagePreview: null,
-  scale: 0.2,
-  offsetX: 0,
-  offsetY: 0,
-  cornerRadius: 0.1,
-  opacity: 1.0,
-  protectQuietZone: true,
-};
-
-export async function buildArtistic(values: ArtisticValues): Promise<PresetResult> {
-  if (values.payload.trim().length === 0) return INCOMPLETE;
-  if (!values.imageFile) return { payload: '', error: 'Please select an image to embed' };
-  return INCOMPLETE; // Actual generation happens in the component via canvas
 }

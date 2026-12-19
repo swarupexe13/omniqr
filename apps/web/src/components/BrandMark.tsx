@@ -20,7 +20,7 @@ export function BrandMark({ className }: BrandMarkProps) {
       <rect x="2" y="2" width="9" height="9" />
       <rect x="17" y="2" width="9" height="9" />
       <rect x="2" y="17" width="9" height="9" />
-      <rect x="17" y="17" width="4" height="4" className="text-clay" />
+      <rect x="17" y="17" width="4" height="4" style={{ fill: 'var(--accent-text)' }} />
       <rect x="23" y="17" width="3" height="3" />
       <rect x="17" y="23" width="3" height="3" />
       <rect x="23" y="23" width="3" height="3" />

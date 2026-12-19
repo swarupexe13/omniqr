@@ -11,34 +11,39 @@ confidentiality.
 
 ## Payload
 
-- The encoded payload is the user's input string, verbatim.
+- The encoded payload is the user's input string, verbatim, encoded as UTF-8 bytes.
 - No OmniQR magic bytes, prefix, signature, encryption envelope, tracking identifier, or metadata are
   added.
-- The encoder may select numeric, alphanumeric, or byte mode according to the standard and the
-  input, via the chosen QR library.
-- Non-ASCII text is passed to the encoder as Unicode; UTF-8 byte interpretation is expected by the
-  implementation and tests. Not every legacy scanner interprets non-ASCII consistently. Users should
-  test critical multilingual content on target devices.
-- Content is never truncated. If it does not fit, generation fails with an error.
+- The encoder forces a single byte-mode segment for the UTF-8 payload and selects the smallest QR
+  version 1–40 that fits, using the exact per-version byte-capacity table. It does not rely on
+  heuristic numeric/alphanumeric mode switching, so byte accounting in the UI equals what is encoded.
+- Non-ASCII text is passed to the encoder as UTF-8 bytes; capacity is counted in UTF-8 bytes, not
+  characters. Not every legacy scanner interprets non-ASCII consistently. Users should test
+  critical multilingual content on target devices.
+- Content is never truncated. If it does not fit, generation fails with a payload-free error giving
+  exact byte counts and alternatives; nothing is generated or exported.
 - Classic content is not confidential or revocable.
 
 ## Symbology and error correction
 
 - Standard QR Code, ISO/IEC 18004.
-- Versions 1–40 are allowed as selected by the encoder.
+- Versions 1–40 are selected automatically as the smallest version whose byte-mode capacity fits.
 - Error-correction levels: L (about 7%), M (about 15%), Q (about 25%), H (about 30%).
-- Default level: M.
-- Byte-mode capacities at version 40, for guidance only:
+- Default level: M (configurable in Settings).
+- Exact version-40 byte-mode capacities (bytes, including mode and character-count overhead):
 
-  | Level | Approx. byte capacity |
-  | ----- | --------------------: |
-  | L     |                 2,953 |
-  | M     |                 2,331 |
-  | Q     |                 1,663 |
-  | H     |                 1,273 |
+  | Level | Byte capacity |
+  | ----- | ------------: |
+  | L     |         2,953 |
+  | M     |         2,331 |
+  | Q     |         1,663 |
+  | H     |         1,273 |
 
-Actual capacity depends on the QR mode and input. Larger text requires a different mode, splitting,
-or a transfer strategy. OmniQR will not imply otherwise.
+- The interface shows a live byte-capacity bar, used/limit bytes, remaining bytes, and over-capacity
+  guidance. If content fits at another recovery level, the UI offers a one-click switch; if it
+  exceeds every single code, it explains that no single QR code can hold more than 2,953 bytes and
+  offers multi-frame codes. Larger text requires a different mode, splitting, or a transfer
+  strategy. OmniQR will not imply otherwise.
 
 ## Visual requirements
 

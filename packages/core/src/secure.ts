@@ -31,12 +31,23 @@
 import { argon2id } from '@noble/hashes/argon2.js';
 import { randomBytes } from '@noble/hashes/utils.js';
 
+import { OmniQrError } from './errors';
+
+const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
+
 function encodeBase64Url(bytes: Uint8Array): string {
-  const base64 = btoa(String.fromCharCode(...bytes));
+  let binary = '';
+  for (let index = 0; index < bytes.length; index += 1) {
+    binary += String.fromCharCode(bytes[index]!);
+  }
+  const base64 = btoa(binary);
   return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 }
 
 function decodeBase64Url(base64url: string): Uint8Array {
+  if (!BASE64URL_PATTERN.test(base64url) || base64url.length % 4 === 1) {
+    throw new Error('Invalid base64url');
+  }
   let base64 = base64url.replace(/-/g, '+').replace(/_/g, '/');
   const padding = base64.length % 4;
   if (padding) {
@@ -249,4 +260,271 @@ export async function decryptString(
  */
 export function isEncryptedPayload(value: string): boolean {
   return value.startsWith(ENCRYPTED_MAGIC);
+}
+
+/** Version prefix for the fragment carried by Mode A smartphone unlock links. */
+export const UNLOCK_FRAGMENT_PREFIX = 'v1.';
+export const DEFAULT_UNLOCK_PATH = '/unlock.html';
+
+export interface UnlockOriginInfo {
+  readonly valid: boolean;
+  readonly normalizedUrl: string;
+  readonly isLoopback: boolean;
+  readonly error?: string;
+}
+
+function isLoopbackHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  return (
+    host === 'localhost' || host === '::1' || host === '127.0.0.1' || host.endsWith('.localhost')
+  );
+}
+
+/**
+ * Validates and normalises a configured unlock-page URL. HTTPS is required for
+ * remote hosts; plain HTTP is accepted only for loopback hosts (where the
+ * browser itself is the decoder) and is reported as loopback so the UI can warn
+ * that other devices cannot reach it.
+ */
+export function inspectUnlockOrigin(urlString: string): UnlockOriginInfo {
+  const trimmed = urlString.trim();
+  if (trimmed.length === 0) {
+    return {
+      valid: false,
+      normalizedUrl: '',
+      isLoopback: false,
+      error: 'Enter the HTTPS address where the OmniQR unlock page is hosted.',
+    };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return {
+      valid: false,
+      normalizedUrl: '',
+      isLoopback: false,
+      error: 'Enter a complete unlock page URL, for example https://example.com/unlock.html.',
+    };
+  }
+
+  if (parsed.username.length > 0 || parsed.password.length > 0) {
+    return {
+      valid: false,
+      normalizedUrl: '',
+      isLoopback: false,
+      error: 'The unlock page URL must not contain a username or password.',
+    };
+  }
+
+  const loopback = isLoopbackHostname(parsed.hostname);
+  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && loopback)) {
+    return {
+      valid: false,
+      normalizedUrl: '',
+      isLoopback: loopback,
+      error:
+        'The unlock page URL must use HTTPS (plain HTTP is allowed only on this device for testing).',
+    };
+  }
+
+  parsed.hash = '';
+  return { valid: true, normalizedUrl: parsed.toString(), isLoopback: loopback };
+}
+
+export function isLoopbackUrl(urlString: string): boolean {
+  return inspectUnlockOrigin(urlString).isLoopback;
+}
+
+function envelopeBody(envelopeString: string): string | null {
+  const value = envelopeString.trim();
+  const body = value.startsWith(ENCRYPTED_MAGIC) ? value.slice(ENCRYPTED_MAGIC.length) : value;
+  if (body.length === 0 || !BASE64URL_PATTERN.test(body)) return null;
+  return parseEnvelope(body) ? body : null;
+}
+
+/**
+ * Builds a Mode A smartphone unlock link:
+ * `${unlockPageUrl}#v1.<base64url envelope body>`.
+ * The fragment never contains the plaintext or password, and browsers do not
+ * send URL fragments to servers.
+ */
+export function buildUnlockUrl(envelopeString: string, unlockPageUrl: string): string {
+  const origin = inspectUnlockOrigin(unlockPageUrl);
+  if (!origin.valid) {
+    throw new OmniQrError('INVALID_URL', origin.error ?? 'The unlock page URL is invalid.');
+  }
+  const body = envelopeBody(envelopeString);
+  if (body === null) {
+    throw new OmniQrError('INVALID_OPTIONS', 'The encrypted envelope is malformed.');
+  }
+  return `${origin.normalizedUrl}#${UNLOCK_FRAGMENT_PREFIX}${body}`;
+}
+
+export type UnlockUrlParseResult =
+  | {
+      readonly ok: true;
+      readonly unlockPageUrl: string;
+      readonly envelope: string;
+      readonly body: string;
+      readonly version: 1;
+      readonly url: string;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: 'not-an-unlock-link' | 'unsupported-version' | 'malformed' | 'invalid-url';
+    };
+
+/** Parses and validates a Mode A smartphone unlock link without any network access. */
+export function parseUnlockUrl(input: string): UnlockUrlParseResult {
+  const trimmed = input.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, reason: 'invalid-url' };
+  }
+
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return { ok: false, reason: 'not-an-unlock-link' };
+  }
+
+  const hash = parsed.hash.startsWith('#') ? parsed.hash.slice(1) : parsed.hash;
+  if (hash.length === 0) return { ok: false, reason: 'not-an-unlock-link' };
+
+  const versionMatch = /^(v\d+)\.(.*)$/.exec(hash);
+  if (!versionMatch) return { ok: false, reason: 'not-an-unlock-link' };
+  if (versionMatch[1] !== 'v1') return { ok: false, reason: 'unsupported-version' };
+
+  const body = versionMatch[2] ?? '';
+  if (body.length === 0 || !BASE64URL_PATTERN.test(body)) {
+    return { ok: false, reason: 'malformed' };
+  }
+
+  let binary: Uint8Array;
+  try {
+    binary = decodeBase64Url(body);
+  } catch {
+    return { ok: false, reason: 'malformed' };
+  }
+
+  if (binary.length === 0) return { ok: false, reason: 'malformed' };
+  if (binary[0] !== ENVELOPE_VERSION) return { ok: false, reason: 'unsupported-version' };
+  if (parseEnvelope(body) === null) return { ok: false, reason: 'malformed' };
+
+  const pageUrl = new URL(trimmed);
+  pageUrl.hash = '';
+  return {
+    ok: true,
+    unlockPageUrl: pageUrl.toString(),
+    envelope: `${ENCRYPTED_MAGIC}${body}`,
+    body,
+    version: 1,
+    url: trimmed,
+  };
+}
+
+export function isUnlockUrl(value: string): boolean {
+  return parseUnlockUrl(value).ok;
+}
+
+/**
+ * Extracts an `omniqrsec:` envelope from a prefixed envelope, a raw base64url
+ * envelope body, or a Mode A unlock link. Returns null when none is found.
+ */
+export function extractEnvelopeFromInput(input: string): string | null {
+  const trimmed = input.trim();
+  if (trimmed.length === 0) return null;
+
+  if (trimmed.startsWith(ENCRYPTED_MAGIC)) {
+    const body = trimmed.slice(ENCRYPTED_MAGIC.length);
+    return parseEnvelope(body) ? `${ENCRYPTED_MAGIC}${body}` : null;
+  }
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    const parsed = parseUnlockUrl(trimmed);
+    return parsed.ok ? parsed.envelope : null;
+  }
+
+  const body = envelopeBody(trimmed);
+  return body ? `${ENCRYPTED_MAGIC}${body}` : null;
+}
+
+export type DecryptFailureReason =
+  'malformed' | 'unsupported-version' | 'empty-password' | 'authentication-failed';
+
+export type DecryptResult =
+  | { readonly ok: true; readonly text: string }
+  | { readonly ok: false; readonly reason: DecryptFailureReason };
+
+/**
+ * Decrypts an envelope or Mode A unlock link and explains failures without
+ * distinguishing a wrong password from tampered ciphertext (the GCM tag cannot
+ * tell them apart, and saying so is honest).
+ */
+export async function decryptStringDetailed(
+  input: string,
+  password: string,
+): Promise<DecryptResult> {
+  const trimmed = input.trim();
+  if (trimmed.length === 0) return { ok: false, reason: 'malformed' };
+
+  let envelopeString: string;
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    const parsed = parseUnlockUrl(trimmed);
+    if (!parsed.ok) {
+      return {
+        ok: false,
+        reason: parsed.reason === 'unsupported-version' ? 'unsupported-version' : 'malformed',
+      };
+    }
+    envelopeString = parsed.envelope;
+  } else if (trimmed.startsWith(ENCRYPTED_MAGIC)) {
+    const body = trimmed.slice(ENCRYPTED_MAGIC.length);
+    if (body.length === 0 || !BASE64URL_PATTERN.test(body)) {
+      return { ok: false, reason: 'malformed' };
+    }
+    let binary: Uint8Array;
+    try {
+      binary = decodeBase64Url(body);
+    } catch {
+      return { ok: false, reason: 'malformed' };
+    }
+    if (binary.length === 0) return { ok: false, reason: 'malformed' };
+    if (binary[0] !== ENVELOPE_VERSION) return { ok: false, reason: 'unsupported-version' };
+    envelopeString = trimmed;
+  } else if (BASE64URL_PATTERN.test(trimmed)) {
+    let binary: Uint8Array;
+    try {
+      binary = decodeBase64Url(trimmed);
+    } catch {
+      return { ok: false, reason: 'malformed' };
+    }
+    if (binary.length === 0) return { ok: false, reason: 'malformed' };
+    if (binary[0] !== ENVELOPE_VERSION) return { ok: false, reason: 'unsupported-version' };
+    envelopeString = `${ENCRYPTED_MAGIC}${trimmed}`;
+  } else {
+    return { ok: false, reason: 'malformed' };
+  }
+
+  if (parseEnvelope(envelopeString.slice(ENCRYPTED_MAGIC.length)) === null) {
+    return { ok: false, reason: 'malformed' };
+  }
+  if (password.length === 0) {
+    return { ok: false, reason: 'empty-password' };
+  }
+
+  const envelope = parseEnvelope(envelopeString.slice(ENCRYPTED_MAGIC.length));
+  if (!envelope) return { ok: false, reason: 'malformed' };
+
+  const decrypted = await decryptPayload({ password, envelope });
+  if (!decrypted) return { ok: false, reason: 'authentication-failed' };
+
+  try {
+    return { ok: true, text: new TextDecoder('utf-8', { fatal: true }).decode(decrypted) };
+  } catch {
+    return { ok: false, reason: 'malformed' };
+  }
 }

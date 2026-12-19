@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { generateBulkZip, BULK_MAX_CODES } from '../lib/bulkGenerate';
 import { downloadBytes } from '../lib/download';
 import { formatNumber } from '../lib/format';
-import { AlertIcon, CheckIcon, DownloadIcon } from './icons';
+import { AlertIcon, CheckIcon, DownloadIcon, XIcon } from './icons';
 
 interface BulkViewProps {
   readonly onClose: () => void;
@@ -92,29 +92,31 @@ export function BulkView({ onClose }: BulkViewProps) {
     parsed === null ? 0 : skipHeader ? parsed.rows.length - 1 : parsed.rows.length;
 
   return (
-    <div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto border border-line bg-panel text-ink shadow-xl">
-      <div className="flex items-center justify-between border-b border-line px-5 py-4">
-        <h2 id="bulk-title" className="font-display text-lg font-semibold">
+    <div className="dialog-card dialog-card--bulk">
+      <div className="dialog-head">
+        <h2 id="bulk-title" className="dialog-title">
           Bulk generation
         </h2>
         <button
           type="button"
           onClick={onClose}
-          className="border border-line px-3 py-1.5 font-mono text-[10.5px] uppercase text-ink-muted hover:border-ink/40 hover:text-ink"
+          className="icon-btn icon-btn--sm"
+          aria-label="Close"
+          title="Close"
         >
-          Close
+          <XIcon className="size-4" />
         </button>
       </div>
 
-      <div className="flex flex-col gap-4 p-5">
-        <p className="max-w-[60ch] text-[12.5px] leading-5 text-ink-muted">
+      <div className="module-panel">
+        <p className="module-lede">
           Generate up to {formatNumber(BULK_MAX_CODES)} QR codes from a CSV file and download them
           as one ZIP archive with a manifest mapping files to payloads. Parsing and generation run
           entirely on this device.
         </p>
 
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="bulk-file" className="font-mono text-[10.5px] uppercase text-ink-muted">
+        <div>
+          <label htmlFor="bulk-file" className="module-label">
             CSV file
           </label>
           <input
@@ -123,37 +125,34 @@ export function BulkView({ onClose }: BulkViewProps) {
             type="file"
             accept=".csv,text/csv"
             onChange={(event) => void handleFilePicked(event.target.files?.[0] ?? null)}
-            className="w-full border border-line bg-surface p-2 text-[12.5px] text-ink-muted file:mr-3 file:border file:border-line file:bg-panel file:px-3 file:py-1.5 file:font-mono file:text-[10.5px] file:uppercase file:text-ink"
+            className="file-input"
           />
-          {fileName !== null && parsed !== null && (
-            <p className="text-[12px] text-ink-muted">
+          {fileName !== null && parsed !== null ? (
+            <p className="module-file-summary">
               {fileName} · {formatNumber(parsed.rows.length)} rows · {parsed.columnCount} columns
             </p>
-          )}
+          ) : null}
         </div>
 
-        {parseError !== null && (
-          <p role="alert" className="flex items-start gap-2 text-[12.5px] text-[#e6a58f]">
+        {parseError !== null ? (
+          <p role="alert" className="field-error !mt-0">
             <AlertIcon className="mt-0.5 size-4 shrink-0" />
-            {parseError}
+            <span>{parseError}</span>
           </p>
-        )}
+        ) : null}
 
-        {parsed !== null && (
+        {parsed !== null ? (
           <>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="bulk-payload-column"
-                  className="font-mono text-[10.5px] uppercase text-ink-muted"
-                >
+            <div className="form-grid form-grid--two">
+              <div className="settings-field">
+                <label htmlFor="bulk-payload-column" className="module-label">
                   Payload column
                 </label>
                 <select
                   id="bulk-payload-column"
                   value={payloadColumn}
                   onChange={(event) => setPayloadColumn(Number(event.target.value))}
-                  className="h-9 border border-line bg-surface px-2 text-[13px] outline-none focus:border-ink/40"
+                  className="control-select !mt-0"
                 >
                   {columnOptions.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -163,11 +162,8 @@ export function BulkView({ onClose }: BulkViewProps) {
                 </select>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="bulk-name-column"
-                  className="font-mono text-[10.5px] uppercase text-ink-muted"
-                >
+              <div className="settings-field">
+                <label htmlFor="bulk-name-column" className="module-label">
                   Name column (optional)
                 </label>
                 <select
@@ -176,7 +172,7 @@ export function BulkView({ onClose }: BulkViewProps) {
                   onChange={(event) =>
                     setNameColumn(event.target.value === '' ? null : Number(event.target.value))
                   }
-                  className="h-9 border border-line bg-surface px-2 text-[13px] outline-none focus:border-ink/40"
+                  className="control-select !mt-0"
                 >
                   <option value="">Automatic (code-001, …)</option>
                   {columnOptions.map((option) => (
@@ -188,22 +184,18 @@ export function BulkView({ onClose }: BulkViewProps) {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4">
-              <label className="flex items-center gap-2 text-[12.5px] text-ink-muted">
+            <div className="module-actions">
+              <label className="settings-check">
                 <input
                   type="checkbox"
                   checked={skipHeader}
                   onChange={(event) => setSkipHeader(event.target.checked)}
-                  className="size-4 border-line"
                 />
-                First row is a header
+                <span>First row is a header</span>
               </label>
 
-              <div className="flex items-center gap-2">
-                <label
-                  htmlFor="bulk-ec"
-                  className="font-mono text-[10.5px] uppercase text-ink-muted"
-                >
+              <div className="ml-auto flex items-center gap-2">
+                <label htmlFor="bulk-ec" className="module-label !mb-0">
                   Error correction
                 </label>
                 <select
@@ -212,7 +204,7 @@ export function BulkView({ onClose }: BulkViewProps) {
                   onChange={(event) =>
                     setErrorCorrectionLevel(event.target.value as ErrorCorrectionLevel)
                   }
-                  className="h-9 border border-line bg-surface px-2 text-[13px] outline-none focus:border-ink/40"
+                  className="control-select !mt-0 w-auto"
                 >
                   <option value="L">L</option>
                   <option value="M">M</option>
@@ -222,43 +214,45 @@ export function BulkView({ onClose }: BulkViewProps) {
               </div>
             </div>
 
-            <p className="text-[12px] text-ink-muted">
+            <p className="field-hint !m-0">
               {formatNumber(Math.max(0, dataRowCount))} data row
               {dataRowCount === 1 ? '' : 's'} will be considered.
             </p>
 
-            <div>
+            <div className="module-actions">
               <button
                 type="button"
                 onClick={() => void handleGenerate()}
                 disabled={busy}
-                className="inline-flex h-9 items-center gap-2 border border-ink bg-ink px-4 text-[12px] font-medium text-panel disabled:cursor-not-allowed disabled:opacity-40"
+                aria-busy={busy}
+                className="btn btn-primary"
               >
-                <DownloadIcon className="size-4" />
+                <DownloadIcon className="size-4" aria-hidden="true" />
                 {busy ? 'Generating…' : `Generate ZIP (${ZIP_FILENAME})`}
               </button>
             </div>
           </>
-        )}
+        ) : null}
 
-        {generateError !== null && (
-          <p role="alert" className="flex items-start gap-2 text-[12.5px] text-[#e6a58f]">
+        {generateError !== null ? (
+          <p role="alert" className="field-error !mt-0">
             <AlertIcon className="mt-0.5 size-4 shrink-0" />
-            {generateError}
+            <span>{generateError}</span>
           </p>
-        )}
+        ) : null}
 
-        {result !== null && (
-          <p className="flex items-start gap-2 border border-line bg-surface px-4 py-3 text-[12.5px] text-ink-muted">
-            <CheckIcon className="mt-0.5 size-4 shrink-0" />
+        {result !== null ? (
+          <div className="callout callout--success" role="status">
+            <CheckIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>
               {formatNumber(result.fileCount)} codes written to {ZIP_FILENAME}
-              {result.skipped.length > 0 &&
-                `; skipped ${formatNumber(result.skipped.length)} empty row(s): ${result.skipped.slice(0, 10).join(', ')}${result.skipped.length > 10 ? ', …' : ''}`}
+              {result.skipped.length > 0
+                ? `; skipped ${formatNumber(result.skipped.length)} empty row(s): ${result.skipped.slice(0, 10).join(', ')}${result.skipped.length > 10 ? ', …' : ''}`
+                : ''}
               .
             </span>
-          </p>
-        )}
+          </div>
+        ) : null}
       </div>
     </div>
   );

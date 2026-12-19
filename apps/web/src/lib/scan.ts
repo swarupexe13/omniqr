@@ -1,4 +1,4 @@
-import { decodeClassicQr } from '@omniqr/core';
+import { classifyPayload, decodeClassicQr, type PayloadKind } from '@omniqr/core';
 
 /** Images are read in the browser only; this is a local resource limit, not a server rule. */
 export const MAX_SCAN_FILE_BYTES = 20 * 1024 * 1024;
@@ -72,8 +72,7 @@ export function describeCameraError(error: unknown): string {
   }
 }
 
-export type ScannedKind =
-  'link' | 'wifi' | 'contact' | 'event' | 'email' | 'sms' | 'phone' | 'location' | 'text';
+export type ScannedKind = PayloadKind;
 
 export interface ScannedPayloadDescription {
   readonly kind: ScannedKind;
@@ -85,22 +84,6 @@ export interface ScannedPayloadDescription {
  * them. The raw decoded text remains the only source of truth.
  */
 export function describeScannedPayload(text: string): ScannedPayloadDescription {
-  const trimmed = text.trim();
-
-  if (/^https?:\/\//i.test(trimmed)) {
-    try {
-      new URL(trimmed);
-      return { kind: 'link', label: 'Web link' };
-    } catch {
-      // A URL-like string that cannot be parsed is still just text.
-    }
-  }
-  if (/^wifi:/i.test(trimmed)) return { kind: 'wifi', label: 'Wi-Fi network' };
-  if (/^begin:vcard/i.test(trimmed)) return { kind: 'contact', label: 'Contact card' };
-  if (/^begin:vevent/i.test(trimmed)) return { kind: 'event', label: 'Calendar event' };
-  if (/^mailto:/i.test(trimmed)) return { kind: 'email', label: 'Email link' };
-  if (/^smsto:/i.test(trimmed)) return { kind: 'sms', label: 'SMS link' };
-  if (/^tel:/i.test(trimmed)) return { kind: 'phone', label: 'Phone link' };
-  if (/^geo:/i.test(trimmed)) return { kind: 'location', label: 'Location' };
-  return { kind: 'text', label: 'Text' };
+  const classification = classifyPayload(text);
+  return { kind: classification.kind, label: classification.label };
 }

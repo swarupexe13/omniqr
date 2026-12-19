@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 
 import {
   getSettings,
@@ -8,10 +8,12 @@ import {
   type AppSettings,
 } from '@omniqr/core';
 
-import { CopyIcon, DownloadIcon, UploadIcon, CheckIcon } from './icons';
+import { AlertIcon, CopyIcon, DownloadIcon, UploadIcon, CheckIcon, XIcon } from './icons';
 
 interface SettingsViewProps {
   readonly onClose: () => void;
+  /** Notifies the app after a settings change is persisted so it can apply defaults live. */
+  readonly onSettingsChange?: (settings: AppSettings) => void;
 }
 
 // Mutable version of AppSettings for component state
@@ -41,6 +43,7 @@ const SIZE_OPTIONS = [
 const FORMAT_OPTIONS = [
   { value: 'png', label: 'PNG' },
   { value: 'svg', label: 'SVG' },
+  { value: 'pdf', label: 'PDF' },
 ] as const;
 
 const RETENTION_OPTIONS = [
@@ -71,43 +74,133 @@ function settingsToMutable(settings: AppSettings): MutableSettings {
     maxHistoryEntries: settings.maxHistoryEntries,
     showPayloadInspector: settings.showPayloadInspector,
     confirmBeforeExport: settings.confirmBeforeExport,
+    unlockPageUrl: settings.unlockPageUrl,
   };
 }
 
-export function SettingsView({ onClose }: SettingsViewProps) {
+/** Keeps only recognised, correctly typed settings from an imported JSON file. */
+function sanitizeImportedSettings(input: unknown): Partial<MutableSettings> | null {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) return null;
+  const record = input as Record<string, unknown>;
+  const result: Partial<MutableSettings> = {};
+
+  if (THEME_OPTIONS.some((option) => option.value === record.theme)) {
+    result.theme = record.theme as MutableSettings['theme'];
+  }
+  if (EC_OPTIONS.some((option) => option.value === record.defaultErrorCorrection)) {
+    result.defaultErrorCorrection =
+      record.defaultErrorCorrection as MutableSettings['defaultErrorCorrection'];
+  }
+  if (SIZE_OPTIONS.some((option) => option.value === record.defaultExportSize)) {
+    result.defaultExportSize = record.defaultExportSize as MutableSettings['defaultExportSize'];
+  }
+  if (FORMAT_OPTIONS.some((option) => option.value === record.defaultExportFormat)) {
+    result.defaultExportFormat =
+      record.defaultExportFormat as MutableSettings['defaultExportFormat'];
+  }
+  if (
+    record.historyRetentionDays === null ||
+    (typeof record.historyRetentionDays === 'number' &&
+      Number.isFinite(record.historyRetentionDays) &&
+      record.historyRetentionDays > 0)
+  ) {
+    result.historyRetentionDays = record.historyRetentionDays as number | null;
+  }
+  if (
+    record.maxHistoryEntries === null ||
+    (typeof record.maxHistoryEntries === 'number' &&
+      Number.isInteger(record.maxHistoryEntries) &&
+      record.maxHistoryEntries > 0)
+  ) {
+    result.maxHistoryEntries = record.maxHistoryEntries as number | null;
+  }
+  if (typeof record.showPayloadInspector === 'boolean') {
+    result.showPayloadInspector = record.showPayloadInspector;
+  }
+  if (typeof record.confirmBeforeExport === 'boolean') {
+    result.confirmBeforeExport = record.confirmBeforeExport;
+  }
+  if (typeof record.unlockPageUrl === 'string') {
+    result.unlockPageUrl = record.unlockPageUrl;
+  }
+
+  return Object.keys(result).length > 0 ? result : null;
+}
+
+export function SettingsView({ onClose, onSettingsChange }: SettingsViewProps) {
   const [settings, setSettings] = useState<MutableSettings>(() =>
     settingsToMutable(DEFAULT_SETTINGS),
   );
+  const settingsRef = useRef(settings);
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState(false);
   const [exportJson, setExportJson] = useState('');
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  function applySettings(next: AppSettings): void {
+    const mutable = settingsToMutable(next);
+    settingsRef.current = mutable;
+    setSettings(mutable);
+  }
 
   useEffect(() => {
+    let cancelled = false;
     async function load(): Promise<void> {
-      const s = await getSettings();
-      setSettings(settingsToMutable(s));
-      setLoading(false);
+      try {
+        const s = await getSettings();
+        if (cancelled) return;
+        applySettings(s);
+      } catch {
+        if (cancelled) return;
+        setSaveError(
+          'Saved settings could not be loaded in this browser. Defaults are shown; changes may not persist.',
+        );
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }
-    load();
+    void load();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function handleChange<K extends keyof AppSettings>(
     key: K,
     value: AppSettings[K],
   ): Promise<void> {
-    const next = { ...settings, [key]: value };
+    // Build from the ref so rapid successive edits never overwrite each other
+    // with a stale render's snapshot.
+    const next = { ...settingsRef.current, [key]: value };
+    settingsRef.current = next;
     setSettings(next);
-    await saveSettings(next);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1500);
+    setSaveError(null);
+    try {
+      const persisted = await saveSettings(next);
+      onSettingsChange?.(persisted);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 1500);
+    } catch {
+      setSaveError(
+        'Settings could not be saved in this browser. Check that local storage is available.',
+      );
+    }
   }
 
   async function handleReset(): Promise<void> {
     if (!confirm('Reset all settings to defaults? This cannot be undone.')) return;
-    const s = await resetSettings();
-    setSettings(settingsToMutable(s));
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1500);
+    setSaveError(null);
+    try {
+      const s = await resetSettings();
+      applySettings(s);
+      onSettingsChange?.(s);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 1500);
+    } catch {
+      setSaveError(
+        'Settings could not be reset in this browser. Check that local storage is available.',
+      );
+    }
   }
 
   async function handleExport(): Promise<void> {
@@ -123,129 +216,136 @@ export function SettingsView({ onClose }: SettingsViewProps) {
   }
 
   function copyExport(): void {
-    navigator.clipboard.writeText(exportJson);
+    const clipboard = navigator.clipboard;
+    if (!clipboard?.writeText) {
+      setSaveError('Clipboard copy is not available. Select and copy the JSON manually.');
+      return;
+    }
+    void clipboard.writeText(exportJson).catch(() => {
+      setSaveError('Clipboard copy was blocked. Select and copy the JSON manually.');
+    });
   }
 
-  async function handleImport(e: React.ChangeEvent<HTMLInputElement>): Promise<void> {
+  async function handleImport(e: ChangeEvent<HTMLInputElement>): Promise<void> {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
     try {
-      const parsed = JSON.parse(text);
-      const validKeys = Object.keys(DEFAULT_SETTINGS) as (keyof AppSettings)[];
-      const filtered: Partial<MutableSettings> = {};
-      for (const key of validKeys) {
-        if (key in parsed) {
-          filtered[key] = parsed[key];
-        }
+      const text = await file.text();
+      const parsed: unknown = JSON.parse(text);
+      const filtered = sanitizeImportedSettings(parsed);
+      if (filtered === null) {
+        setSaveError(
+          'That file does not contain valid OmniQR settings. Choose a JSON file exported from OmniQR.',
+        );
+        return;
       }
       await saveSettings(filtered);
       const s = await getSettings();
-      setSettings(settingsToMutable(s));
+      applySettings(s);
+      onSettingsChange?.(s);
+      setSaveError(null);
       setSaved(true);
       setTimeout(() => setSaved(false), 1500);
     } catch {
-      alert('Invalid settings file.');
+      setSaveError(
+        'That settings file could not be imported. Choose a valid JSON file exported from OmniQR.',
+      );
+    } finally {
+      e.target.value = '';
     }
-    e.target.value = '';
   }
 
   if (loading) {
     return (
-      <div className="flex flex-col h-full max-h-[85vh] w-full max-w-[480px] mx-auto">
-        <header className="flex items-center justify-between gap-4 border-b border-line p-4">
-          <h2 className="font-display text-xl font-medium">Settings</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field"
-            aria-label="Close settings"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              className="size-5"
+      <div className="dialog-card dialog-card--settings">
+        <div className="dialog-head">
+          <h2 id="settings-title" className="dialog-title">
+            Settings
+          </h2>
+          <div className="history-head-actions">
+            <button
+              type="button"
+              onClick={onClose}
+              className="icon-btn icon-btn--sm"
+              aria-label="Close settings"
+              title="Close settings"
             >
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-          </button>
-        </header>
-        <div className="flex-1 flex items-center justify-center text-ink-muted">Loading…</div>
+              <XIcon className="size-4" />
+            </button>
+          </div>
+        </div>
+        <div className="dialog-body settings-body" aria-busy="true">
+          <p className="field-hint !m-0">Loading…</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col h-full max-h-[85vh] w-full max-w-[480px] mx-auto">
-      <header className="flex items-center justify-between gap-4 border-b border-line p-4">
-        <h2 className="font-display text-xl font-medium">Settings</h2>
-        <div className="flex items-center gap-2">
+    <div className="dialog-card dialog-card--settings">
+      <div className="dialog-head">
+        <h2 id="settings-title" className="dialog-title">
+          Settings
+        </h2>
+        <div className="history-head-actions">
           <button
             type="button"
-            onClick={handleExport}
-            className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field"
+            onClick={() => void handleExport()}
+            className="icon-btn icon-btn--sm"
             aria-label="Export settings"
+            title="Export settings"
           >
             <DownloadIcon className="size-4" />
           </button>
           <label
-            className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field cursor-pointer"
+            className="icon-btn icon-btn--sm"
             aria-label="Import settings"
+            title="Import settings"
           >
             <UploadIcon className="size-4" />
-            <input type="file" accept=".json" onChange={handleImport} className="sr-only" />
+            <input
+              type="file"
+              accept=".json"
+              onChange={(e) => void handleImport(e)}
+              className="sr-only"
+            />
           </label>
           <button
             type="button"
             onClick={onClose}
-            className="h-8 w-8 flex items-center justify-center border border-line bg-surface text-ink-muted hover:bg-field"
+            className="icon-btn icon-btn--sm"
             aria-label="Close settings"
+            title="Close settings"
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              className="size-5"
-            >
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
+            <XIcon className="size-4" />
           </button>
         </div>
-      </header>
+      </div>
 
-      {saved && (
-        <div
-          className="mx-4 mt-3 flex items-center gap-2 px-3 py-2 text-[11px] text-clay bg-[color-mix(in_oklab,var(--clay)_8%,var(--field))] border border-clay/40 rounded-[6px]"
-          role="status"
-        >
-          <CheckIcon className="size-3.5 shrink-0" />
+      {saved ? (
+        <div className="settings-toast" role="status">
+          <CheckIcon className="size-4 shrink-0" aria-hidden="true" />
           Saved
         </div>
-      )}
+      ) : null}
 
-      <main className="flex-1 overflow-auto p-4 space-y-6">
-        <section aria-labelledby="appearance-heading">
-          <h3
-            id="appearance-heading"
-            className="font-mono text-[10.5px] uppercase text-ink-muted mb-3"
-          >
-            Appearance
-          </h3>
-          <div className="space-y-3">
-            <div>
-              <label htmlFor="theme" className="block text-[12px] text-ink-muted mb-1">
-                Theme
-              </label>
+      {saveError ? (
+        <div className="settings-toast settings-toast--error" role="alert">
+          <AlertIcon className="size-4 shrink-0" aria-hidden="true" />
+          <span>{saveError}</span>
+        </div>
+      ) : null}
+
+      <div className="dialog-body settings-body">
+        <section aria-labelledby="appearance-heading" className="settings-section">
+          <h3 id="appearance-heading">Appearance</h3>
+          <div className="settings-grid">
+            <div className="settings-field">
+              <label htmlFor="theme">Theme</label>
               <select
                 id="theme"
                 value={settings.theme}
-                onChange={(e) => handleChange('theme', e.target.value as AppSettings['theme'])}
-                className="w-full h-9 border border-line bg-field text-ink px-3 outline-none focus:border-clay"
+                onChange={(e) => void handleChange('theme', e.target.value as AppSettings['theme'])}
               >
                 {THEME_OPTIONS.map(({ value, label }) => (
                   <option key={value} value={value}>
@@ -257,28 +357,20 @@ export function SettingsView({ onClose }: SettingsViewProps) {
           </div>
         </section>
 
-        <section aria-labelledby="generation-heading">
-          <h3
-            id="generation-heading"
-            className="font-mono text-[10.5px] uppercase text-ink-muted mb-3"
-          >
-            Default generation
-          </h3>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="default-ec" className="block text-[12px] text-ink-muted mb-1">
-                Error correction
-              </label>
+        <section aria-labelledby="generation-heading" className="settings-section">
+          <h3 id="generation-heading">Default generation</h3>
+          <div className="settings-grid settings-grid--two">
+            <div className="settings-field">
+              <label htmlFor="default-ec">Error correction</label>
               <select
                 id="default-ec"
                 value={settings.defaultErrorCorrection}
                 onChange={(e) =>
-                  handleChange(
+                  void handleChange(
                     'defaultErrorCorrection',
                     e.target.value as AppSettings['defaultErrorCorrection'],
                   )
                 }
-                className="w-full h-9 border border-line bg-field text-ink px-3 outline-none focus:border-clay"
               >
                 {EC_OPTIONS.map(({ value, label }) => (
                   <option key={value} value={value}>
@@ -287,20 +379,17 @@ export function SettingsView({ onClose }: SettingsViewProps) {
                 ))}
               </select>
             </div>
-            <div>
-              <label htmlFor="default-size" className="block text-[12px] text-ink-muted mb-1">
-                Export size
-              </label>
+            <div className="settings-field">
+              <label htmlFor="default-size">Export size</label>
               <select
                 id="default-size"
                 value={settings.defaultExportSize}
                 onChange={(e) =>
-                  handleChange(
+                  void handleChange(
                     'defaultExportSize',
                     Number(e.target.value) as AppSettings['defaultExportSize'],
                   )
                 }
-                className="w-full h-9 border border-line bg-field text-ink px-3 outline-none focus:border-clay"
               >
                 {SIZE_OPTIONS.map(({ value, label }) => (
                   <option key={value} value={value}>
@@ -309,20 +398,17 @@ export function SettingsView({ onClose }: SettingsViewProps) {
                 ))}
               </select>
             </div>
-            <div>
-              <label htmlFor="default-format" className="block text-[12px] text-ink-muted mb-1">
-                Export format
-              </label>
+            <div className="settings-field">
+              <label htmlFor="default-format">Export format</label>
               <select
                 id="default-format"
                 value={settings.defaultExportFormat}
                 onChange={(e) =>
-                  handleChange(
+                  void handleChange(
                     'defaultExportFormat',
                     e.target.value as AppSettings['defaultExportFormat'],
                   )
                 }
-                className="w-full h-9 border border-line bg-field text-ink px-3 outline-none focus:border-clay"
               >
                 {FORMAT_OPTIONS.map(({ value, label }) => (
                   <option key={value} value={value}>
@@ -331,57 +417,74 @@ export function SettingsView({ onClose }: SettingsViewProps) {
                 ))}
               </select>
             </div>
-            <div>
-              <label className="block text-[12px] text-ink-muted mb-1">
+          </div>
+          <div className="settings-grid mt-3">
+            <label className="settings-check">
+              <input
+                type="checkbox"
+                checked={settings.showPayloadInspector}
+                onChange={(e) => void handleChange('showPayloadInspector', e.target.checked)}
+              />
+              <span>
                 Show payload inspector
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settings.showPayloadInspector}
-                  onChange={(e) => handleChange('showPayloadInspector', e.target.checked)}
-                  className="size-4 accent-clay"
-                />
-                <span className="text-[13px] text-ink">Display encoded payload before export</span>
-              </label>
-            </div>
-            <div>
-              <label className="block text-[12px] text-ink-muted mb-1">Confirm before export</label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settings.confirmBeforeExport}
-                  onChange={(e) => handleChange('confirmBeforeExport', e.target.checked)}
-                  className="size-4 accent-clay"
-                />
-                <span className="text-[13px] text-ink">Require confirmation for each download</span>
-              </label>
+                <span className="field-hint block !m-0">Display encoded payload before export</span>
+              </span>
+            </label>
+            <label className="settings-check">
+              <input
+                type="checkbox"
+                checked={settings.confirmBeforeExport}
+                onChange={(e) => void handleChange('confirmBeforeExport', e.target.checked)}
+              />
+              <span>
+                Confirm before export
+                <span className="field-hint block !m-0">
+                  Require confirmation for each download
+                </span>
+              </span>
+            </label>
+          </div>
+        </section>
+
+        <section aria-labelledby="secure-unlock-heading" className="settings-section">
+          <h3 id="secure-unlock-heading">Secure unlock page</h3>
+          <div className="settings-grid">
+            <div className="settings-field">
+              <label htmlFor="unlock-page-url">Unlock page URL</label>
+              <input
+                id="unlock-page-url"
+                type="url"
+                inputMode="url"
+                value={settings.unlockPageUrl}
+                onChange={(e) => void handleChange('unlockPageUrl', e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="https://your-site.example/unlock.html"
+                aria-describedby="unlock-page-url-hint"
+              />
+              <p id="unlock-page-url-hint" className="field-hint">
+                Prefills the Smartphone link secure mode. It must be an HTTPS address that serves
+                OmniQR’s unlock.html page. Plain http://localhost is accepted only for local testing
+                and will not open on other devices. Nothing is deployed or uploaded by OmniQR.
+              </p>
             </div>
           </div>
         </section>
 
-        <section aria-labelledby="retention-heading">
-          <h3
-            id="retention-heading"
-            className="font-mono text-[10.5px] uppercase text-ink-muted mb-3"
-          >
-            History retention
-          </h3>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="retention-days" className="block text-[12px] text-ink-muted mb-1">
-                Auto-delete after
-              </label>
+        <section aria-labelledby="retention-heading" className="settings-section">
+          <h3 id="retention-heading">History retention</h3>
+          <div className="settings-grid settings-grid--two">
+            <div className="settings-field">
+              <label htmlFor="retention-days">Auto-delete after</label>
               <select
                 id="retention-days"
                 value={settings.historyRetentionDays ?? ''}
                 onChange={(e) =>
-                  handleChange(
+                  void handleChange(
                     'historyRetentionDays',
                     e.target.value ? Number(e.target.value) : null,
                   )
                 }
-                className="w-full h-9 border border-line bg-field text-ink px-3 outline-none focus:border-clay"
               >
                 {RETENTION_OPTIONS.map(({ value, label }) => (
                   <option key={String(value)} value={value ?? ''}>
@@ -390,17 +493,17 @@ export function SettingsView({ onClose }: SettingsViewProps) {
                 ))}
               </select>
             </div>
-            <div>
-              <label htmlFor="max-entries" className="block text-[12px] text-ink-muted mb-1">
-                Max entries
-              </label>
+            <div className="settings-field">
+              <label htmlFor="max-entries">Max entries</label>
               <select
                 id="max-entries"
                 value={settings.maxHistoryEntries ?? ''}
                 onChange={(e) =>
-                  handleChange('maxHistoryEntries', e.target.value ? Number(e.target.value) : null)
+                  void handleChange(
+                    'maxHistoryEntries',
+                    e.target.value ? Number(e.target.value) : null,
+                  )
                 }
-                className="w-full h-9 border border-line bg-field text-ink px-3 outline-none focus:border-clay"
               >
                 {MAX_ENTRIES_OPTIONS.map(({ value, label }) => (
                   <option key={String(value)} value={value ?? ''}>
@@ -410,64 +513,54 @@ export function SettingsView({ onClose }: SettingsViewProps) {
               </select>
             </div>
           </div>
-          <p className="text-[11px] text-ink-muted">
-            Favourite entries are never auto-deleted. Run "Apply retention policy" in History to
-            enforce now.
+          <p className="field-hint">
+            Favourite entries are never auto-deleted. Run &quot;Apply retention policy&quot; in
+            History to enforce now.
           </p>
         </section>
 
-        <section aria-labelledby="danger-heading">
-          <h3 id="danger-heading" className="font-mono text-[10.5px] uppercase text-ink-muted mb-3">
-            Danger zone
-          </h3>
-          <div className="border border-danger/30 bg-danger/5 rounded-[6px] p-3">
-            <button
-              type="button"
-              onClick={handleReset}
-              className="w-full h-9 border border-danger bg-surface text-danger font-mono text-[11px] hover:bg-danger/10"
-            >
-              Reset all settings to defaults
-            </button>
-            <p className="mt-2 text-[11px] text-danger/80">
-              This will restore all settings to their factory values. History is not affected.
-            </p>
-          </div>
+        <section aria-labelledby="danger-heading" className="settings-section">
+          <h3 id="danger-heading">Danger zone</h3>
+          <button
+            type="button"
+            onClick={() => void handleReset()}
+            className="btn btn-danger w-full"
+          >
+            Reset all settings to defaults
+          </button>
+          <p className="field-hint">
+            This will restore all settings to their factory values. History is not affected.
+          </p>
         </section>
 
-        {exportJson && (
-          <details className="border border-line bg-surface rounded-[6px] overflow-hidden">
-            <summary className="cursor-pointer p-3 font-mono text-[10px] uppercase text-ink-muted">
+        {exportJson ? (
+          <details className="settings-section" open>
+            <summary className="cursor-pointer font-mono text-[0.66rem] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
               Exported JSON ({exportJson.length} chars)
             </summary>
-            <pre className="mx-3 mb-3 max-h-40 overflow-auto text-[10px] text-ink-muted p-2 rounded-[4px] bg-field">
-              {exportJson}
-            </pre>
-            <div className="mx-3 mb-3 flex gap-2">
-              <button
-                type="button"
-                onClick={copyExport}
-                className="flex-1 h-9 border border-line bg-surface text-ink hover:bg-field"
-              >
-                <CopyIcon className="size-4" />
+            <pre className="module-code mt-3 max-h-40 overflow-auto">{exportJson}</pre>
+            <div className="module-actions mt-3">
+              <button type="button" onClick={copyExport} className="btn btn-secondary btn-sm">
+                <CopyIcon className="size-4" aria-hidden="true" />
                 Copy
               </button>
               <button
                 type="button"
                 onClick={() => setExportJson('')}
-                className="h-9 px-3 border border-line bg-surface text-ink-muted hover:bg-field"
+                className="btn btn-ghost btn-sm"
               >
                 Close
               </button>
             </div>
           </details>
-        )}
-      </main>
+        ) : null}
+      </div>
 
-      <footer className="border-t border-line p-4">
-        <p className="font-mono text-[10px] text-ink-muted text-center">
+      <div className="dialog-foot">
+        <p className="field-hint !m-0 w-full text-center">
           Settings are stored locally in your browser. No data is sent to any server.
         </p>
-      </footer>
+      </div>
     </div>
   );
 }

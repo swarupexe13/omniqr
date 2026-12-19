@@ -2,107 +2,127 @@
 
 ## Context
 
-Phase 1A and the structured-preset and scanning parts of Phase 1B form a static, local-first web
-application. It creates standard QR codes from text, links, or structured preset forms, and it
-scans standard QR codes from uploaded images, the clipboard, or a live camera. It renders previews,
-exports PNG or SVG, and presents decoded content safely. It has no server, database, account system,
+OmniQR is a local-first web application backed by a framework-independent TypeScript core. It
+creates standard QR codes (plain, structured presets, RFC 5545 events, optional OmniQR Secure
+envelopes, and artistically embedded cover images) and scans standard QR codes from uploaded
+images, the clipboard, or a live camera. It renders previews, exports PNG/SVG/PDF, records local
+history, and presents decoded content safely. It has no OmniQR server, database, account system,
 analytics, or network API.
 
-The architecture intentionally leaves room for later encryption, image encoding, and transfer
-features without pretending those components exist today.
+Mode A unlock links point to a static `/unlock.html` page that users can host themselves. That
+page is part of the static web build and decrypts fragments locally; it requires no backend.
 
 ## Current structure
 
 ```text
-┌──────────────────────────────────────────────────────────────┐
-│ apps/web                                                    │
-│ React 19 · TypeScript · Vite · Tailwind CSS                 │
-│                                                              │
-│  input / validation ──► live preview ──► PNG or SVG export  │
-│  uploaded image / clipboard / camera ──► decode ──► payload  │
-│                              │                               │
-│                              ▼                               │
-│                    @omniqr/core API                         │
-└──────────────────────────────┬───────────────────────────────┘
-                               │
-┌──────────────────────────────▼───────────────────────────────┐
-│ packages/core                                               │
-│ framework-independent TypeScript                            │
-│                                                              │
-│  createClassicQr() → matrix                                 │
-│  decodeClassicQr() → text                                   │
-│  createQrLayout() / buildQrPath() / renderQrSvg()           │
-│  rasterizeQr() → RGBA buffer                                │
-│                                                              │
-│  qrcode (MIT) supplies the standards-compliant QR encoder.  │
-│  jsQR (Apache-2.0) supplies the independent QR decoder.     │
-└──────────────────────────────────────────────────────────────┘
-
-Browser-only at runtime. No application backend.
+┌──────────────────────────────────────────────────────────────────────┐
+│ apps/web                                                             │
+│ React 19 · TypeScript · Vite · Tailwind CSS                          │
+│                                                                      │
+│  forms / validation ─► shared core pipeline ─► verified preview       │
+│  cover image decode  ─► core artistic render  ─► PNG/SVG/PDF export   │
+│  secure builder      ─► core Mode A/B logic   ─► /unlock.html page    │
+│  upload / clipboard / camera ─► core decode ─► classify ─► unlock UI  │
+│  export/use actions  ─► IndexedDB history & settings; PWA shell      │
+└───────────────────────────────┬──────────────────────────────────────┘
+                                │
+┌───────────────────────────────▼──────────────────────────────────────┐
+│ packages/core — framework-independent TypeScript                     │
+│                                                                      │
+│  capacity.ts   exact byte capacities (versions 1–40 × L/M/Q/H)       │
+│  classic.ts    forced UTF-8 byte-mode encoding, version selection   │
+│  payloads.ts   Wi-Fi/vCard/mailto/SMS/phone/geo + RFC 5545 events    │
+│  secure.ts     AES-256-GCM + Argon2id envelope, Mode A URL parsing   │
+│  artistic.ts   pure-TS RGBA compositing + protected-module mask      │
+│  pipeline.ts   classify, encodeQr, generateQrPipeline, verification  │
+│  render/raster/SVG/PDF-ready matrix, decode via jsQR                 │
+│  storage.ts    IndexedDB history/settings schema + validation        │
+│  multi-frame/binary/archive/ZIP/CSV primitives                       │
+└──────────────────────────────────────────────────────────────────────┘
 ```
+
+Browser-only APIs (canvas, Blob/downloads, file inputs, clipboard, camera, service worker) stay
+in `apps/web`. The core has no React import and can run in Node/browser tests; only randomness
+uses platform CSPRNG APIs.
 
 ### Frontend boundary
 
-`apps/web` owns interaction state, accessibility, previews, downloads, scan adapters, and
-user-facing limitations. It does not implement QR error correction, masking, bitstream layout, or
-the decode algorithm.
+`apps/web` owns interaction state, accessibility, previews, downloads, scan adapters, image
+decode/encode, local persistence wiring, and user-facing limitations. It does not reimplement
+QR encoding, error correction, masking, payload serialization, cryptographic envelopes, or the
+decode algorithm.
 
 ### Core boundary
 
-`packages/core` is pure TypeScript with a narrow API. It owns:
+`packages/core` owns:
 
-- Validation of payload length and rendering options.
-- Structured payload builders for Wi-Fi, vCard contacts, email, SMS, phone, geo coordinates, and
-  calendar events, including escaping and UTF-8-safe line folding.
-- Matrix generation via `qrcode`.
-- SVG generation with escaped text and colour validation.
-- Exact-size raster generation.
-- Standard QR decoding via `jsQR` on RGBA pixels.
-
-The core has no React import and no DOM requirement for generation, SVG, raster, or decode output.
-Browser canvas/Blob APIs and clipboard/media devices remain in the web application.
+- Exact capacity analysis (`analyzeQrCapacity`) and version selection.
+- Forced UTF-8 byte-mode matrix generation via `qrcode`.
+- Validated structured payload builders including RFC 5545 iCalendar events with CRLF and
+  UTF-8-safe 75-octet folding.
+- Versioned OmniQR Secure envelope creation/parsing/decryption and Mode A unlock-link
+  construction/validation.
+- Pure-TypeScript artistic compositing over RGBA buffers, protected-pattern masks, fallback
+  candidates, and independent `jsQR` verification.
+- Shared payload classification and compatibility labels.
+- Shared generation pipeline: validation → optional encryption → capacity → encoding/rendering →
+  independent decode verification.
+- SVG/raster generation, decode via `jsQR`, local storage schema, and multi-frame/binary/ZIP/CSV
+  primitives.
 
 ### Dependency boundary
 
-The QR algorithm is not reimplemented. `qrcode` is a mature MIT-licensed encoder. `jsQR` is an
-independent Apache-2.0 decoder used for both production decoding and automated round-trip tests.
-See [ADR 0002](../decisions/0002-classic-qr-stack.md).
+The QR algorithm is not reimplemented. `qrcode` (MIT) is the encoder; `jsQR` (Apache-2.0) is the
+independent decoder used for production scanning and verification; `@noble/hashes` (MIT) provides
+Argon2id and CSPRNG bytes; Web Crypto provides AES-256-GCM; `jsPDF` (MIT) is lazy-loaded for PDF
+export; `zxing-wasm` is a test-only dev dependency and the E2E decoder. See
+[ADR 0002](../decisions/0002-classic-qr-stack.md) and
+[ADR 0004](../decisions/0004-pdf-export.md).
 
-## Data flow
+## Data flows
 
-### Generation (unchanged)
+### Generation pipeline
 
-1. The user types or pastes content, or fills a structured preset form.
-2. The web app builds the exact payload string (preset builders live in the core) and sends it to
-   `createClassicQr()`.
-3. The core encodes it as a standard QR matrix without an OmniQR wrapper.
-4. The web app renders the matrix as an inline SVG preview using the same geometry as exports.
-5. On an explicit download action, the core produces either a standalone SVG or an RGBA raster that
-   the browser encodes as PNG.
-6. No content is persisted or transmitted in this phase.
+1. The user enters text or fills a structured preset; the web layer validates form state and
+   builds the exact payload via core builders.
+2. Secure payloads encrypt the plaintext (with deterministic over-capacity preflight before
+   Argon2id). Mode A links wrap the envelope in an HTTPS URL fragment.
+3. Core capacity analysis predicts exact UTF-8 byte usage, version, overflow, and alternative
+   recovery levels. The UI shows a live capacity meter; over-capacity content fails without
+   generation or truncation.
+4. `encodeQr` / `generateQrPipeline` produces a matrix (or verified artistic raster),
+   rasterises it, and independently decodes the rendered pixels with `jsQR`, requiring exact
+   payload equality before showing a preview.
+5. On explicit export, the web app re-renders at the chosen size and verifies again; PNG, SVG,
+   or PDF bytes are produced locally. Event `.ics` download uses the same exact payload.
+6. Successful exports and scanner uses are recorded locally in IndexedDB (encrypted payloads store
+   ciphertext/link, not decrypted plaintext).
 
-### Scanning (new)
+### Scanning and unlock
 
-1. The user opens the scan modal and chooses an input source: uploaded image, clipboard, or live
-   camera.
-2. The web app reads the image or video frame into an off-screen canvas, scaling to a maximum
-   dimension (1600 px for images, 1280 px for camera).
-3. The canvas pixels are passed to `decodeClassicQr()` in the core, which runs `jsQR` with
-   inversion attempts.
-4. If a payload is found, it is returned verbatim. The web app labels it with a schema hint
-   (link, Wi-Fi, contact, event, email, SMS, phone, location, or text) and shows the raw text.
-5. The user may copy the raw text or choose “Use this code” to pass it to the generator view.
-6. No image, frame, or decoded payload leaves the browser tab.
+1. The scan dialog accepts an uploaded image, clipboard image, or live camera frame, bounding
+   dimensions before passing RGBA pixels to core `decodeClassicQr()` (`jsQR` with inversion
+   attempts).
+2. `classifyPayload()` labels plain links/presets/text, Mode A unlock links, and Mode B
+   `omniqrsec:` envelopes.
+3. Standard payloads show raw text and schema label; secure payloads show an unlock panel and
+   decrypt locally only after password submission. Plaintext/errors are rendered as text, never
+   executed or auto-opened.
+4. `/unlock.html` reads a `#v1.` fragment locally or accepts a pasted envelope/unlock link and
+   uses the same core decryptor. Fragments are not sent in HTTP requests.
+5. History records the scanned payload (or scanned ciphertext/link for decrypted results).
 
 ## Key constraints
 
-- A standard QR has finite capacity. The UI surfaces the encoder error rather than truncating data.
+- A standard QR has finite capacity; the UI explains exact limits and never truncates.
 - A minimum four-module quiet zone is enforced by the core.
-- Exports use a validated near-black foreground on white by default for scanner reliability.
-- Payloads are not written into SVG metadata.
-- Structured presets are ordinary QR text, not encrypted; Wi-Fi passwords and contact details are
-  visible to anyone who scans the code.
-- No auto-opening, execution, or network action follows generation.
+- Exports use validated near-black foreground on white by default for scanner reliability.
+- Payloads are not written into SVG metadata; exported artistic SVG embeds only the verified
+  raster.
+- Structured presets are ordinary QR text, not encrypted; Wi-Fi passwords and contact details
+  are visible to anyone who scans the code. Encryption must be chosen explicitly.
+- Mode A requires a user-controlled HTTPS origin; no backend is bundled or deployed.
+- No auto-opening, execution, or network action follows generation or scanning.
 
 ## Planned evolution
 
@@ -112,27 +132,26 @@ separate service:
 ```text
 core/input        binary streams and format detection
 core/compression  streaming compression with resource limits
-core/encryption   versioned authenticated encryption envelope
+core/encryption   versioned authenticated encryption envelope (implemented v1)
 core/protocol     shared payload framing and integrity metadata
 encoders/*        classic, secure, artistic, image, chromatic, animated
 decoders/*        format-specific verification and scanning
-storage/*         local IndexedDB history and retention policy
+storage/*         local IndexedDB history and retention policy (implemented)
 transport/*       resumable/local-network transfer
 apps/web          user interface and capability detection
 ```
 
-These are design directions, not existing modules. Do not create empty folders to imply otherwise.
-
-The protocol must distinguish clearly between:
-
-- Data physically embedded in one code.
-- Data split across frames or an image container.
-- A reference/invitation to a network transfer.
+Canvas/ImageVault invisible-image research and colour/animated formats are design directions, not
+existing modules. The protocol must continue to distinguish clearly between data physically
+embedded in one code, data split across frames/containers, and a reference/invitation to a
+network transfer.
 
 ## Reliability strategy
 
-- Unit and integration tests, including independent decode verification.
+- Unit, integration, and web tests including independent decode verification and dual-decoder
+  round-trips (`jsQR` + `zxing-wasm` in tests).
+- Real-browser E2E (`e2e/run_e2e.py`) with independent ZXing-C++ PNG decoding of exported files.
 - Strict TypeScript and a framework-free core.
-- Repeatable CI (format, lint, typecheck, tests, build).
-- Future property, fuzz, malformed-input, transform, accessibility, and cross-browser suites.
-- No scannability claim without testing the exported artifact.
+- Repeatable local gate (`scripts/verify.ps1`) and CI: format, lint, typecheck, tests, build,
+  production-dependency audit.
+- No scannability, security-audit, or cross-device claim without testing the exported artifact.

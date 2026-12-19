@@ -57,7 +57,12 @@ one stable.
 - [x] Explicit offline protection model (no server, no unlock limits)
 - [x] Secure local decoder with wrong-password and tamper tests
 - [x] Password visibility toggle in encryption form
-- [x] Threat-model update and cryptographic review
+- [x] Two explicit protection modes: Mode A smartphone HTTPS unlock link with ciphertext-only
+      fragment + static `/unlock.html`, and Mode B offline encrypted payload
+- [x] Scanner unlock UI and unlock page for envelopes/unlock links (wrong-password, empty,
+      malformed, tampered, Unicode handling)
+- [x] Threat-model and protocol specification update
+- [ ] Independent cryptographic review and published test vectors
 - [ ] Unlock limits only where a real server can enforce them
 
 ## Phase 3 — OmniQR Canvas
@@ -67,10 +72,12 @@ one stable.
 - [x] Transform testing: resize, blur, threshold, inversion, cropping, brightness (measured
       survival boundaries recorded in `packages/core/test/readability.test.ts`)
 - [ ] Transform testing: JPEG and perspective distortion (needs codec/camera simulation support)
-- [ ] CPU-first image integration
+- [x] CPU-first image integration (local cover-image upload, pure-TS compositing, protected
+      patterns/quiet zone, automatic readable fallbacks, verified PNG/SVG/PDF exports)
 - [ ] Experimental invisible-image encoding research
 - [ ] Dedicated decoder for any custom image format
-- [ ] Honest compatibility labels and measured limits
+- [x] Honest compatibility labels and measured limits
+- [ ] Physical camera/print compatibility matrix (requires real-device testing)
 
 Invisible image data under lossy compression or camera capture is a research problem, not a promise.
 It will not be labelled production-ready without reproducible evidence.
@@ -113,7 +120,7 @@ It will not be labelled production-ready without reproducible evidence.
 - [x] Versioned protocol docs (multi-frame `OMQM` v1 and binary `OMQB` v1 specifications)
 - [ ] Developer API docs and published package interfaces
 - [ ] TypeScript SDK and WebAssembly package
-- [ ] PWA/offline installation
+- [x] PWA/offline installation (manifest, icons, production service worker)
 - [x] Self-hosted Docker image (two-stage build + hardened nginx; built and smoke-tested in CI
       on every push; nothing is published or deployed)
 - [ ] Optional desktop and mobile shells
@@ -128,6 +135,49 @@ It will not be labelled production-ready without reproducible evidence.
 - [ ] Public reproducible benchmarks
 - [ ] Interoperability test suites
 - [ ] Independent academic and security review
+
+## Reliability audit (post-0.12.0)
+
+- [x] Exact UTF-8 byte capacity across versions 1–40 with live UI meter, overflow guidance,
+      recovery-level remedy, and multi-frame handoff
+- [x] Shared core pipeline (validation → optional encryption → capacity → encoding/rendering →
+      independent decode verification) and honest compatibility labels
+- [x] Complete RFC 5545 iCalendar events with live preview and identical `.ics` download
+- [x] Real artistic QR pipeline with verified exports and scanner compatibility
+- [x] Real-browser Chromium E2E (`e2e/run_e2e.py`) with independent ZXing-C++ export decoding
+- [ ] Physical-device tests (iPhone/Android cameras, Google Lens, Safari/Firefox/Edge mobile,
+      printed samples) — require the user's hardware
+- [ ] Canvas/ImageVault research for lossless digital image containers remains future research
+
+## Interface redesign — Spatial Encoding Studio (post-0.12.0)
+
+- [x] Design system: CSS-first tokens, dark flagship + light theme, self-hosted Space Grotesk /
+      Inter / JetBrains Mono variable fonts, documented in `docs/design-system.md`
+- [x] Workspace shell redesign: compact rail navigation, input/config panel, preview stage with
+      export actions, responsive single-column mobile workflow
+- [x] Interactive 3D real-matrix QR stage (CSS 3D + Canvas 2D, no WebGL): drag/keyboard tilt,
+      lighting/accent/reset/fullscreen controls, assembly animation, flat mode, artistic
+      before/after compare, scan-ready flat proof dock, low-power/reduced-motion/offscreen/canvas
+      fallbacks
+- [x] OmniQR Canvas workspace for existing artistic QR (upload/drag-drop, presets/blending,
+      before/after compare, measured readability, optional encryption, verified exports)
+- [x] Scanner, OmniQR Secure forms + `/unlock.html`, history library, settings, file transfer,
+      multi-frame, and bulk views rebuilt in the new design language
+- [x] History visuals: real QR thumbnails, grid/list layouts, mode/status/protection indicators,
+      rename label, bulk actions, import/export dialog, honest empty states
+- [x] Keyboard shortcuts + shortcut sheet; axe-core audits extended (populated history + bulk
+      menu, 3D/flat stage); history/file-transfer/QrStage/App tests added
+- [x] Measured production-build performance (`e2e/measure_perf.py`) recorded in
+      `docs/evaluation/redesign-performance.md`; technical evaluation in
+      `docs/evaluation/redesign-3d-visualization.md`
+- [x] Known limitations documented (colour QR and image-research modes not offered, local-only
+      build, performance/test caveats) in `docs/known-limitations.md`
+- [x] Real-browser E2E passes on Chromium and Microsoft Edge (31 checks, including the
+      clean-console check)
+- [ ] Physical-device visual/performance/assistive-technology verification (phones, Safari,
+      Firefox mobile, screen readers) — requires real devices
+- [ ] Optional hosted unlock page for Mode A smartphone links — requires explicit deployment
+      approval and hosting
 
 ## Non-goals and constraints
 

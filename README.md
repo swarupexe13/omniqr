@@ -11,20 +11,51 @@ available.
 
 ## Current status
 
-**Phase 1A, 1B, 1C, 2, 3 (OmniQR Canvas core), 4 (binary core), and the multi-frame core of
-Phase 5 are complete.**
+**Phases 1A–1C, 2, 3, 4, 5 (multi-frame core), 7 (CLI, bulk, self-hosted Docker build), the
+post-0.12 reliability audit, and the Spatial Encoding Studio UI redesign are implemented as
+described below.**
 
-- Enter text or a URL and get a live, standards-compliant QR code.
-- Build Wi-Fi, contact, email, SMS, phone, location, and calendar payloads through validated forms.
-  They produce ordinary scanner-readable QR content, not a private OmniQR format.
+- A redesigned **Spatial Encoding Studio** interface: compact workspace rail, left input/config
+  panel (`01 / Content`, `02 / Recovery`, Generate, Download), and a large interactive preview
+  stage on the right. The stage renders the **real generated matrix** on a CSS 3D slab using a
+  Canvas 2D texture — drag or arrow keys to orbit, sliders for horizontal/vertical tilt and
+  lighting, decorative stage accents, reset/fullscreen, and a brief real-data assembly animation
+  — beside a flat, scan-ready "Scan copy" proof dock. Stage visuals are decorative: every export
+  stays flat, black-and-white, and independently decoded. Flat, compare (original artwork vs
+  verified QR), reduced-motion, low-power, offscreen-pause, and missing-canvas fallbacks are
+  built in. See [design system](docs/design-system.md) and
+  [3D visualization evaluation](docs/evaluation/redesign-3d-visualization.md).
+- Self-hosted variable fonts (Space Grotesk display, Inter UI, JetBrains Mono technical),
+  designed dark and light themes, and a CSS-first token system. The scanner, Secure unlock page,
+  OmniQR Canvas workspace, history library (real thumbnails, grid/list, search, filters, bulk
+  actions, rename, export/import), settings, file transfer, multi-frame, and bulk generation
+  views were rebuilt in the same language; existing accessible names, behaviours, and exports
+  are preserved.
+- Keyboard shortcuts: `Alt+S / M / F / B / H / G` open the workspace tools, `Alt+K` opens the
+  shortcut sheet, and `Esc` closes the open dialog.
+- Enter text or a URL and get a live, standards-compliant QR code encoded as UTF-8 bytes with the
+  smallest fitting version 1–40. A live byte-capacity bar reports usage, exact limits, and
+  remedies; over-capacity content is never truncated or silently generated.
+- Build Wi-Fi, contact, email, SMS, phone, location, and calendar payloads through validated
+  forms. Calendar events produce complete RFC 5545 `VCALENDAR`/`VEVENT` iCalendar with live
+  preview and an identical downloadable `.ics`. These produce ordinary scanner-readable QR
+  content, not a private OmniQR format.
 - Scan QR codes from uploaded images, the clipboard, or a live camera feed — all locally in the
-  browser.
-- Browse, search, filter, tag, and bulk-manage a local history of generated and scanned codes.
-- Configure defaults for theme, error correction, export size/format, and history retention.
-- Import/export settings and history as JSON.
-- Create password-protected encrypted QR codes using AES-256-GCM and Argon2id key derivation.
-- Decrypt encrypted payloads locally with wrong-password detection and tamper evidence.
-- Create artistic QR codes with embedded imagery using canvas compositing.
+  browser. Password-protected payloads show an unlock panel (wrong/empty/malformed errors,
+  local decryption) instead of raw text only.
+- Create password-protected encrypted QR codes using AES-256-GCM and Argon2id in two explicit
+  modes: **Mode A smartphone link** (HTTPS OmniQR unlock page with ciphertext in the URL
+  fragment, never the password/plaintext) and **Mode B offline encrypted** (decrypted by
+  OmniQR's own scanner; ordinary cameras show ciphertext as expected). A static `/unlock.html`
+  page handles fragments and pasted envelopes.
+- Create artistic QR codes by uploading a local cover image (PNG/JPEG/WebP, CPU-only
+  compositing), choosing presets/scale/offset/opacity and an optional password; every rendered
+  candidate and export is decode-verified, with automatic readable fallbacks reported honestly.
+- Browse, search, filter, tag, and bulk-manage local history of generated and scanned codes.
+  Decrypted outputs are not written to history; encrypted ciphertext/link is recorded instead.
+- Configure defaults for theme, error correction, export size/format, and the Secure unlock page
+  URL; settings apply live. Importing settings/history validates records and skips unsupported
+  modes/formats.
 - Encode arbitrary files into one or more QR codes with streaming compression, chunking, framing,
   and integrity verification (SHA-256).
 - Split text into multiple QR frames with XOR parity erasure recovery, then reassemble them from
@@ -34,20 +65,30 @@ Phase 5 are complete.**
 - Bulk-generate QR codes from a CSV file and download them as one ZIP with a manifest (Bulk tab).
 - Inspect the exact encoded payload before exporting.
 - Choose error correction from L, M, Q, or H.
-- Download a PNG at 512, 1024, or 2048 px.
-- Download a vector SVG for print.
-- Download a vector PDF (A4, crisp modules at any print size).
+- Download a PNG at 512, 1024, or 2048 px, a vector SVG for print, or an A4 vector PDF (lazy
+  loaded).
 - Everything is generated locally in the browser. There is no account, analytics, upload, or
-  server dependency.
-- Generated matrices are round-trip tested with independent QR decoders (jsQR and zxing-wasm), and
-  measured under resize, blur, threshold, inversion, crop, and brightness transforms.
-- Light and dark interfaces, keyboard-accessible controls, and a responsive layout are included.
+  OmniQR server dependency. Mode A requires you to host the built static `unlock.html` at the
+  HTTPS address you configure; the project does not deploy it for you.
+- Generated matrices are round-trip tested with independent QR decoders (`jsQR` and
+  `zxing-wasm`), and exported files are checked by real-browser E2E with the independent
+  ZXing-C++ decoder.
+- Colour accents in the UI and stage are decorative only. Colour QR encoding/capacity is **not
+  offered** and image-research modes are not simulated; see
+  [known limitations](docs/known-limitations.md) and the
+  [colour-code research note](docs/research/phase-5-colour-codes.md).
+- Light and dark interfaces, keyboard-accessible controls, reduced-motion support, and a
+  responsive layout (desktop rail → single-column mobile workflow) are included.
 
 ### Not implemented yet
 
 Invisible-image encoding, colour codes, animated transfer, JPEG/perspective transform testing, and
 multi-file directory support are **not** available. They are planned and documented in
-[ROADMAP.md](ROADMAP.md), not mocked in the interface.
+[ROADMAP.md](ROADMAP.md), not mocked in the interface. No hosted unlock service, accounts, or
+server-enforced rate limits exist, and the project has not received an independent security audit.
+Colour accents in the UI and 3D stage are decorative only and never encode data or change exports.
+Measurement conditions, device-testing gaps, and other caveats are listed in
+[known limitations](docs/known-limitations.md).
 
 > **Naming note:** OmniQR is a working name. Unrelated commercial products use the same name
 > (for example, `omniqr.app` and `omniqr.in`). This project is not affiliated with them. Public
@@ -97,16 +138,27 @@ npm run check
 ```
 
 This runs formatting checks, ESLint, TypeScript checks, unit and integration tests, and a
-production build. The current suite is 268 automated tests: 164 in the core package, 62 in the web
-application, and 42 in the CLI package. Exported PNGs for both a plain link and a Wi-Fi preset were additionally decoded with
-OpenCV's independent QR detector in a real browser session; these are one-off manual checks, not yet
-CI tests. Individual commands:
+production build. The current suite is **455 automated tests**: 232 in the core package, 181 in
+the web application, and 42 in the CLI package. A separate real-browser E2E suite
+(`python e2e/run_e2e.py`) starts the Vite dev server and drives headless Chromium through 30
+behaviour checks (capacity, event/ICS, Secure Mode A/B, artistic upload/export, history,
+settings, mobile layout) plus a clean-console check (31 checks in total); exported PNG/SVG
+rasters are decoded with the independent ZXing-C++ decoder (`e2e/decode_png.mjs`). It also passes
+on Microsoft Edge via
+`python e2e/run_e2e.py --channel msedge`. E2E requires Python Playwright and the repo
+dependencies; it is not part of the minimal `verify.ps1` gate. Measured production-build
+performance is reproducible with `python e2e/measure_perf.py` (see
+[measured performance](docs/evaluation/redesign-performance.md)); numbers and caveats are in
+[known limitations](docs/known-limitations.md). Individual commands:
 
 ```bash
 npm test
 npm run typecheck
 npm run lint
 npm run build
+python e2e/run_e2e.py
+python e2e/run_e2e.py --channel msedge
+python e2e/measure_perf.py
 ```
 
 ## Repository layout
@@ -127,6 +179,10 @@ it.
 ## Security and privacy
 
 - Classic QR content is encoded in the browser and is not sent anywhere by this application.
+- Password-protected QR content is encrypted locally with AES-256-GCM + Argon2id. Mode A unlock
+  links carry only the ciphertext envelope in the URL fragment; passwords and plaintext never
+  enter the URL, and decrypted plaintext is not written to history. There is no server-enforced
+  rate limit and no independent security audit yet.
 - Exported SVG files do not contain the payload in metadata, titles, descriptions, or comments.
 - Untrusted colours and SVG metadata are validated or escaped.
 - No secrets belong in this repository or in generated history.
@@ -147,10 +203,17 @@ See [SECURITY.md](SECURITY.md) and the [initial threat model](docs/security/thre
 - [Architecture](docs/architecture/overview.md)
 - [Classic QR mode specification](docs/specifications/classic-qr-mode.md)
 - [Structured preset payload notes](docs/specifications/structured-presets.md)
+- [Calendar event (RFC 5545 iCalendar) specification](docs/specifications/icalendar-event.md)
+- [Artistic QR specification](docs/specifications/artistic-qr.md)
+- [OmniQR Secure and unlock links specification](docs/specifications/secure-unlock.md)
 - [QR scanning specification](docs/specifications/scanning.md)
 - [Multi-frame protocol (`OMQM` v1)](docs/specifications/multi-frame-protocol.md)
 - [Binary transfer protocol (`OMQB` v1)](docs/specifications/binary-transfer-protocol.md)
 - [Threat model](docs/security/threat-model.md)
+- [Design system — Spatial Encoding Studio](docs/design-system.md)
+- [3D visualization evaluation](docs/evaluation/redesign-3d-visualization.md)
+- [Measured performance of the redesign](docs/evaluation/redesign-performance.md)
+- [Known limitations](docs/known-limitations.md)
 - [Architectural decisions](docs/decisions/)
 - [Research log](docs/research/phase-0-initial-research.md)
 - [Contributing](CONTRIBUTING.md)
