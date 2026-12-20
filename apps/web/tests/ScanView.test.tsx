@@ -38,6 +38,24 @@ function pickImage(
 }
 
 describe('ScanView', () => {
+  it.each(['https://example.com/invite', 'https://name@example.com/', 'javascript:alert(1)'])(
+    'labels a hidden message and only offers an explicit HTTPS destination without credentials for %s',
+    async (text) => {
+      const user = userEvent.setup();
+      vi.mocked(decodeImageFile).mockImplementation(async (_file, onPhoto) => {
+        onPhoto?.();
+        return text;
+      });
+      render(<ScanView onPayloadDecoded={vi.fn()} onClose={vi.fn()} />);
+      await pickImage(user);
+      expect(await screen.findByText('Photo code detected')).toBeTruthy();
+      const link = screen.queryByRole('link');
+      if (text === 'https://example.com/invite') expect(link?.getAttribute('href')).toBe(text);
+      else expect(link).toBeNull();
+      expect(addHistoryEntryMock).not.toHaveBeenCalled();
+    },
+  );
+
   it('decodes an uploaded image, records scan history, and hands the payload to the generator', async () => {
     const user = userEvent.setup();
     vi.mocked(decodeImageFile).mockResolvedValue('https://example.com/scan');

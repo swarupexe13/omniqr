@@ -5,6 +5,7 @@ import {
   base64urlEncode,
   BinaryError,
   chunkFile,
+  createClassicQr,
   decodeFrameFromText,
   DEFAULT_BINARY_OPTIONS,
   deserializeBinaryFrame,
@@ -115,6 +116,32 @@ describe('binary.ts — OmniQR Binary', () => {
   });
 
   describe('chunkFile', () => {
+    it.each(['L', 'M', 'Q', 'H'] as const)(
+      'fits full %s frames with UTF-8 metadata',
+      async (level) => {
+        const data = new Uint8Array(maxPayloadBytesPerChunk(level) * 2).fill(234);
+        const file = new File([data], '\u753b'.repeat(65) + '.png', { type: 'image/png' });
+        const frames = await chunkFile(file, {
+          ...DEFAULT_BINARY_OPTIONS,
+          errorCorrectionLevel: level,
+          compress: false,
+        });
+        expect(frames).toHaveLength(3);
+        for (const frame of frames) {
+          const text = base64urlEncode(serializeBinaryFrame(frame));
+          expect(createClassicQr(text, { errorCorrectionLevel: level })).toBeTruthy();
+        }
+        expect((await reassembleChunks(frames)).data).toEqual(data);
+      },
+    );
+
+    it('applies the frame limit after compression', async () => {
+      const file = new File(['a'.repeat(10000)], 'notes.txt');
+      const frames = await chunkFile(file, { ...DEFAULT_BINARY_OPTIONS, maxChunks: 1 });
+      expect(frames).toHaveLength(1);
+      expect((await reassembleChunks(frames)).data.length).toBe(10000);
+    });
+
     it('chunks a small file into one chunk', async () => {
       const content = new TextEncoder().encode('Hello, World!');
       const file = new File([content], 'test.txt', { type: 'text/plain' });

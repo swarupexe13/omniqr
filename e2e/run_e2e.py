@@ -33,6 +33,7 @@ Exit code 0 means every check passed. No data leaves the machine.
 
 from __future__ import annotations
 
+import zipfile
 import argparse
 import base64
 import json
@@ -736,6 +737,161 @@ def make_cover_png(context: BrowserContext, path: Path) -> None:
         helper.close()
 
 
+def flow_cards(flow: Flow) -> None:
+    """Check that the finished PNG contains the message alone, in every colour."""
+    page = flow.page
+    page.goto(flow.base_url.rstrip("/") + "/cards.html")
+    expect(page.locator("#save")).to_be_disabled()
+    page.fill("#caption", "Open the schedule")
+    for index, locale in enumerate(["hi", "es", "ar", "pt", "fr", "en"]):
+        page.select_option("#language", locale)
+        page.locator("#themes button").nth(index % 5).click()
+        text = f"नमस्ते · Hello · مرحبا {locale}"
+        page.fill("#content", text)
+        expect(page.locator("html")).to_have_attribute("dir", "rtl" if locale == "ar" else "ltr")
+        expect(page.locator("#save")).to_be_enabled()
+        path = download_via(page, page.locator("#save").click, flow.downloads,
+                            "omniqr-card.png", f"card-{locale}.png")
+        assert zxing_decode(path) == text
+    page.fill("#content", "x" * 2954)
+    expect(page.locator("#save")).to_be_disabled()
+    expect(page.locator("#content")).to_have_attribute("aria-invalid", "true")
+
+
+def flow_camera_photo(flow: Flow) -> None:
+    """A standard decoder must read the saved photo without OmniQR."""
+    page = flow.page
+    page.goto(flow.base_url)
+    cover = flow.downloads / "camera-cover.png"
+    make_cover_png(flow.context, cover)
+    message = "https://example.org/photos"
+    page.locator("#content").fill(message)
+    page.get_by_role("button", name="Add a QR to a photo").click()
+    page.get_by_label("Choose a cover photo").set_input_files(str(cover))
+    for placement in ("bottom-right", "bottom-left", "top-left", "top-right", "blend"):
+        if placement == "blend":
+            page.get_by_role("radio", name=re.compile("Photo blend")).check()
+        else:
+            page.get_by_label("QR placement").select_option(placement)
+        page.get_by_role("button", name="Create photo code").click()
+        save = page.get_by_role("button", name="Save photo PNG")
+        png = download_via(page, save.click, flow.downloads, "omniqr-camera.png", placement + ".png")
+        assert zxing_decode(png) == message
+        expect(page.get_by_role("button", name="Save verified JPEG")).to_be_visible()
+
+
+def flow_photo_code(flow: Flow) -> None:
+    """Export and scan real image files, including a fresh JPEG conversion."""
+    page = flow.page
+    page.goto(flow.base_url)
+    cover = flow.downloads / "photo-cover.png"
+    make_cover_png(flow.context, cover)
+    message = "Hello from OmniQR · नमस्ते 🌍"
+    page.locator("#content").fill(message)
+    page.get_by_role("button", name="Add a QR to a photo").click()
+    page.get_by_role("button", name="Hidden · OmniQR only").click()
+    expect(page.locator("#photo-text")).to_have_value(message)
+    page.get_by_label("Choose a cover photo").set_input_files(str(cover))
+    create = page.get_by_role("button", name="Create photo code")
+    create.click()
+    save = page.get_by_role("button", name="Save photo PNG")
+    png = download_via(page, save.click, flow.downloads, "omniqr-photo.png", "subtle.png")
+    page.get_by_role("radio", name=re.compile("Photo sharing")).check()
+    expect(save).to_have_count(0)
+    create.click()
+    robust = download_via(page, save.click, flow.downloads, "omniqr-photo.png", "sharing.png")
+    jpeg = download_via(page, page.get_by_role("button", name="Save verified JPEG").click,
+                        flow.downloads, "omniqr-photo.jpg", "sharing.jpg")
+    converted = page.locator(".photo-picker img").evaluate("""async img=>{
+      await img.decode();
+      const canvas=document.createElement('canvas');
+      canvas.width=img.naturalWidth;
+      canvas.height=img.naturalHeight;
+      canvas.getContext('2d').drawImage(img,0,0);
+      return canvas.toDataURL('image/jpeg',0.75).split(',')[1];
+    }""")
+    recompressed = flow.downloads / "converted.jpg"
+    recompressed.write_bytes(base64.b64decode(converted))
+    page.get_by_role("button", name="Open scanner").click()
+    for image in (png, robust, jpeg, recompressed):
+        page.locator("#scan-file").set_input_files(str(image))
+        expect(page.get_by_text("Photo code detected", exact=True)).to_be_visible()
+        expect(page.locator(".scan-result-raw")).to_have_text(message)
+        page.get_by_role("button", name="Scan another").click()
+    page.locator("#scan-file").set_input_files(str(cover))
+    wait_for_alert(page, "No readable QR code")
+
+
+def flow_file_transfer(flow: Flow) -> None:
+    """Round-trip a thumbnail, then a second transfer without closing the dialog."""
+    page = flow.page
+    page.goto(flow.base_url)
+    page.get_by_role("button", name="Store an image or file").click()
+    picker = page.locator("#filetransfer-file")
+
+    def button(name):
+        return page.get_by_role("button", name=name, exact=True)
+
+    def restore(images):
+        page.get_by_role("tab", name="Reassemble").click()
+        page.locator("#filetransfer-panel-decode input").set_input_files(images)
+        button("Reassemble file").click()
+        with page.expect_download() as download:
+            button("Download file").click()
+        return download.value.path().read_bytes()
+
+    picker.set_input_files(str(Path(__file__).resolve().parents[1] / "apps/web/public/icons/icon-512.png"))
+    page.get_by_role("radio", name=re.compile("One QR")).check()
+    button("Generate codes").click()
+    png = download_via(page, button("Save PNG").click, flow.downloads, "omniqr-file-1.png", "tiny.png")
+    link = zxing_decode(png)
+    assert link.startswith(flow.base_url.rstrip("/") + "/image.html#T01RQg")
+    assert len(link) <= 1900
+    viewer = flow.context.new_page()
+    viewer.set_viewport_size({"width": 390, "height": 844})
+    try:
+        viewer.goto(link)
+        expect(viewer.locator("#picture")).to_be_visible()
+        assert viewer.locator("#picture").evaluate("img => img.naturalWidth") > 0
+        with viewer.expect_download() as saved:
+            viewer.locator("#save").click()
+        viewed = saved.value.path().read_bytes()
+        viewer.goto(link[:-16])
+        expect(viewer.locator("#picture")).to_be_hidden()
+    finally:
+        viewer.close()
+    thumbnail = restore([str(png)])
+    assert thumbnail == viewed
+    # Both raw binary image codes and new viewer URLs should preview in Scan.
+    page.get_by_role("tab", name="Encode").click()
+    page.get_by_role("radio", name=re.compile("Offline thumbnail")).check()
+    button("Generate codes").click()
+    offline = download_via(page, button("Save PNG").click, flow.downloads, "omniqr-file-1.png", "offline.png")
+    scanner = flow.context.new_page()
+    try:
+        scanner.goto(flow.base_url)
+        scanner.get_by_role("button", name="Scan a QR code", exact=True).click()
+        for code in (png, offline):
+            scanner.locator("#scan-file").set_input_files(str(code))
+            expect(scanner.locator(".scanned-image img")).to_be_visible()
+            expect(scanner.locator(".scan-result-raw")).to_have_count(0)
+            scanner.get_by_role("button", name="Scan another").click()
+    finally:
+        scanner.close()
+
+    assert thumbnail[:4] in (b"RIFF", b"\x89PNG")
+    page.get_by_role("tab", name="Encode").click()
+    original = os.urandom(4100)
+    picker.set_input_files({"name": "test.bin", "mimeType": "application/octet-stream", "buffer": original})
+    button("Generate codes").click()
+    archive = download_via(page, button("All PNGs (ZIP)").click, flow.downloads, "omniqr-codes.zip", "frames.zip")
+    with zipfile.ZipFile(archive) as frames:
+        assert len(frames.namelist()) == 3
+        images = [{"name": n, "mimeType": "image/png", "buffer": frames.read(n)}
+                  for n in reversed(frames.namelist())]
+    assert restore(images) == original
+
+
 def flow_artistic(flow: Flow) -> None:
     page = flow.page
     downloads = flow.downloads
@@ -1080,6 +1236,10 @@ def main() -> int:
             flow_event(flow)
             flow_mode_b(flow)
             flow_mode_a(flow)
+            flow_cards(flow)
+            flow_camera_photo(flow)
+            flow_photo_code(flow)
+            flow_file_transfer(flow)
             flow_artistic(flow)
             flow_history_and_settings(flow)
 

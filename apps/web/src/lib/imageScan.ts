@@ -1,3 +1,4 @@
+import { readPhotoCode } from './photoCode';
 import { decodeClassicQr } from '@omniqr/core';
 
 import { MAX_CAMERA_DIMENSION, MAX_IMAGE_DIMENSION, ScanError, validateScanFile } from './scan';
@@ -9,7 +10,7 @@ interface LoadedImage {
   readonly release: () => void;
 }
 
-async function loadImage(file: File): Promise<LoadedImage> {
+export async function loadImage(file: File): Promise<LoadedImage> {
   if (typeof createImageBitmap === 'function') {
     try {
       const bitmap = await createImageBitmap(file);
@@ -69,8 +70,8 @@ function scaledSize(
   };
 }
 
-/** Decodes one supported image file entirely in this browser tab. */
-export async function decodeImageFile(file: File): Promise<string | null> {
+/** Shared image preparation keeps the encoder and scanner on the same pixel grid. */
+export async function imagePixels(file: File): Promise<ImageData> {
   validateScanFile(file);
   const loaded = await loadImage(file);
 
@@ -82,12 +83,23 @@ export async function decodeImageFile(file: File): Promise<string | null> {
     const size = scaledSize(loaded.width, loaded.height, MAX_IMAGE_DIMENSION);
     const context = getCanvasContext(size.width, size.height);
     context.drawImage(loaded.source, 0, 0, size.width, size.height);
-    const image = context.getImageData(0, 0, size.width, size.height);
-
-    return decodeClassicQr(image.data, size.width, size.height)?.text ?? null;
+    return context.getImageData(0, 0, size.width, size.height);
   } finally {
     loaded.release();
   }
+}
+
+export async function decodeImageFile(
+  file: File,
+  onPhotoCode?: () => void,
+): Promise<string | null> {
+  const image = await imagePixels(file);
+  const text = readPhotoCode(image);
+  if (text !== null) {
+    onPhotoCode?.();
+    return text;
+  }
+  return decodeClassicQr(image.data, image.width, image.height)?.text ?? null;
 }
 
 /**

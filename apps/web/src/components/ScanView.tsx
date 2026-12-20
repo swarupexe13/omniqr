@@ -14,7 +14,19 @@ import { cn } from '../lib/cn';
 
 import { AlertIcon, CameraIcon, ClipboardIcon, ScanIcon, UploadIcon, XIcon } from './icons';
 import { ScanAlert, ScanButton, ScanResultCard } from './ScanComponents';
+import { ScannedImage } from './ScannedImage';
+import { looksLikeImageCode } from '../lib/imageLink';
 import { UnlockPanel } from './UnlockPanel';
+
+function photoDestination(text: string) {
+  try {
+    const url = new URL(text);
+    if (url.protocol === 'https:' && !url.username && !url.password) return url;
+  } catch {
+    /* Ordinary messages do not have a destination. */
+  }
+  return null;
+}
 
 interface ScanViewProps {
   readonly onPayloadDecoded: (text: string) => void;
@@ -27,6 +39,7 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [result, setResult] = useState<{
     text: string;
+    photo?: boolean;
     kind: ReturnType<typeof describeScannedPayload>['kind'];
   } | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -34,6 +47,7 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
   const [dragging, setDragging] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  const scanRequest = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -55,6 +69,8 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
   }
 
   function clear(): void {
+    scanRequest.current++;
+    setScanning(false);
     setFile(null);
     setResult(null);
     setCameraError(null);
@@ -65,6 +81,8 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
   function handleFilePicked(files: FileList | null): void {
     const picked = files?.[0];
     if (!picked) return;
+    scanRequest.current++;
+    setScanning(false);
 
     try {
       validateScanFile(picked);
@@ -73,6 +91,7 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
       setCopied(false);
       setFile(picked);
     } catch (error: unknown) {
+      setFile(null);
       setResult(null);
       if (error instanceof ScanError) {
         setCameraError(error.message);
@@ -89,17 +108,25 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
   }
 
   const decodeFile = useCallback(async (file: File): Promise<void> => {
+    const request = ++scanRequest.current;
     setScanning(true);
     setCameraError(null);
     try {
-      const text = await decodeImageFile(file);
+      let photo = false;
+      const text = await decodeImageFile(file, () => {
+        photo = true;
+      });
+      if (request !== scanRequest.current) return;
       if (text) {
         const desc = describeScannedPayload(text);
-        setResult({ text, kind: desc.kind });
+        setResult({ text, kind: desc.kind, photo });
       } else {
-        setCameraError('No readable QR code was found in this image.');
+        setCameraError(
+          'No readable QR code was found. For a photo code, try the original file without resizing or compression.',
+        );
       }
     } catch (error: unknown) {
+      if (request !== scanRequest.current) return;
       setResult(null);
       setCameraError(
         error instanceof ScanError
@@ -107,7 +134,7 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
           : 'This image could not be read. Try another PNG, JPEG, WebP, GIF, or BMP image.',
       );
     } finally {
-      setScanning(false);
+      if (request === scanRequest.current) setScanning(false);
     }
   }, []);
 
@@ -295,6 +322,10 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
     }
   }, [file, decodeFile]);
 
+  const imageCode = result && !result.photo && looksLikeImageCode(result.text);
+  const destination =
+    result?.photo && result.kind === 'link' ? photoDestination(result.text) : null;
+
   const modeButtons = [
     { id: 'file', label: 'Upload image', icon: <UploadIcon className="size-4" /> },
     { id: 'clipboard', label: 'From clipboard', icon: <ClipboardIcon className="size-4" /> },
@@ -389,11 +420,11 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
                 scanning ? (
                   <>
                     <strong>Scanning…</strong>
-                    <span>Reading pixels and looking for a QR code in this tab.</span>
+                    <span>Checking for a QR pattern or hidden photo code.</span>
                   </>
                 ) : result ? (
                   <>
-                    <strong>QR code detected</strong>
+                    <strong>{result.photo ? 'Photo code detected' : 'QR code detected'}</strong>
                     <span>Decoded locally. Review the result below.</span>
                   </>
                 ) : file ? (
@@ -404,9 +435,7 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
                 ) : (
                   <>
                     <strong>Awaiting an image</strong>
-                    <span>
-                      Choose an image or drop it above. Detection runs only on pixels you provide.
-                    </span>
+                    <span>Choose a QR image or a photo with a hidden OmniQR message.</span>
                   </>
                 )
               ) : scanning ? (
@@ -416,7 +445,7 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
                 </>
               ) : result ? (
                 <>
-                  <strong>QR code detected</strong>
+                  <strong>{result.photo ? 'Photo code detected' : 'QR code detected'}</strong>
                   <span>Decoded locally from the clipboard image.</span>
                 </>
               ) : (
@@ -518,6 +547,11 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
           </p>
         )}
 
+        {result?.photo && (
+          <div className="module-summary" role="status">
+            Hidden message found in the image. Check the sender before using a link.
+          </div>
+        )}
         {result && (result.kind === 'secure' || result.kind === 'secure-link') && (
           <div className="flex flex-col gap-3">
             <ScanResultCard
@@ -534,8 +568,8 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
               </p>
             ) : (
               <p className="field-hint !mt-0">
-                Ordinary cameras show this encrypted text as-is. Enter the password below to decrypt
-                it in this tab.
+                {!result.photo && 'Ordinary cameras show this encrypted text as-is. '}Enter the
+                password below to decrypt it in this tab.
               </p>
             )}
             <UnlockPanel key={result.text} input={result.text} onUseText={useDecryptedText} />
@@ -547,7 +581,10 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
           </div>
         )}
 
-        {result && result.kind !== 'secure' && result.kind !== 'secure-link' && (
+        {imageCode && result && (
+          <ScannedImage key={result.text} text={result.text} onClear={clear} />
+        )}
+        {result && !imageCode && result.kind !== 'secure' && result.kind !== 'secure-link' && (
           <div className="flex flex-col gap-3">
             <ScanResultCard
               kind={result.kind}
@@ -557,6 +594,16 @@ export function ScanView({ onPayloadDecoded, onClose }: ScanViewProps) {
               copied={copied}
             />
             <div className="scan-result-actions">
+              {destination && (
+                <a
+                  className="btn btn-primary photo-link"
+                  href={destination.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open {destination.hostname}
+                </a>
+              )}
               <ScanButton className="flex-1" onClick={useResult}>
                 Use this code
               </ScanButton>

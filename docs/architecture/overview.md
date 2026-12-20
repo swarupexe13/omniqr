@@ -141,8 +141,8 @@ transport/*       resumable/local-network transfer
 apps/web          user interface and capability detection
 ```
 
-Canvas/ImageVault invisible-image research and colour/animated formats are design directions, not
-existing modules. The protocol must continue to distinguish clearly between data physically
+[Photo codes](../specifications/photo-code.md) are a browser-side image watermark for text.
+General file containers and colour/animated formats remain research topics. The protocol must continue to distinguish clearly between data physically
 embedded in one code, data split across frames/containers, and a reference/invitation to a
 network transfer.
 

@@ -28,6 +28,7 @@
  */
 
 import { createClassicQr, type ErrorCorrectionLevel, type QrMatrix } from './classic';
+import { QR_BYTE_CAPACITIES } from './capacity';
 import { crc32 } from './crc32';
 
 const MAGIC = new Uint8Array([0x4f, 0x4d, 0x51, 0x4d]); // "OMQM"
@@ -43,7 +44,7 @@ export interface MultiFrameOptions {
 
 export const DEFAULT_MULTI_FRAME_OPTIONS: MultiFrameOptions = {
   errorCorrectionLevel: 'M',
-  maxChunkSize: 2000, // bytes per data chunk (fits comfortably in QR v40-M)
+  maxChunkSize: 2200, // further limited by the selected QR level
   parityFrames: 1,
 };
 
@@ -271,6 +272,8 @@ function recoverMissingChunks(
 
   for (const missingIndex of missingIndices) {
     const parityGroup = missingIndex % parityCount;
+    if (missingIndices.some((i) => i !== missingIndex && i % parityCount === parityGroup))
+      return null;
     const parityChunk = parityChunks[parityGroup]!;
 
     // Start with the parity chunk
@@ -320,11 +323,17 @@ export async function encodeDataToFrameStrings(
     throw new MultiFrameError('Data is empty.');
   }
 
-  // Compute max chunk size accounting for base64url overhead (~33% expansion)
-  // QR capacity at M level: 2331 bytes. Max base64url string: ~2331 chars.
-  // Max payload per chunk: floor(2331 * 3 / 4) = 1748 bytes. Minus frame overhead (~21 bytes): ~1727.
-  // Use conservative value: 1000 bytes per chunk to ensure reliable encoding.
-  const maxChunkSize = Math.min(options.maxChunkSize, 1000);
+  // The 18-byte header and four-byte CRC are encoded along with the payload.
+  const capacity = QR_BYTE_CAPACITIES[options.errorCorrectionLevel][39]!;
+  const maxChunkSize = Math.min(options.maxChunkSize, Math.floor((capacity * 3) / 4) - 22);
+  if (
+    !Number.isSafeInteger(maxChunkSize) ||
+    maxChunkSize < 1 ||
+    !Number.isSafeInteger(options.parityFrames) ||
+    options.parityFrames < 0
+  ) {
+    throw new MultiFrameError('Invalid frame size or parity count.');
+  }
   const dataChunks = chunkData(data, maxChunkSize);
   const dataFrameCount = dataChunks.length;
   const parityChunks = computeParityChunks(dataChunks, options.parityFrames);
@@ -428,6 +437,17 @@ export async function decodeFramesToData(
     }
   }
 
+  if (
+    totalFrames < 1 ||
+    totalFrames > frames.length * 2 ||
+    frames.some(
+      (f) =>
+        f.frameIndex < 0 || f.frameIndex >= totalFrames || (f.frameType !== 0 && f.frameType !== 1),
+    )
+  ) {
+    throw new MultiFrameError('Invalid or incomplete frame sequence.');
+  }
+  frames.sort((a, b) => a.frameIndex - b.frameIndex);
   // Separate data and parity frames, find max data frame index
   let maxDataFrameIndex = -1;
   const parityChunks: Uint8Array[] = [];
@@ -437,10 +457,18 @@ export async function decodeFramesToData(
         maxDataFrameIndex = frame.frameIndex;
       }
     } else if (frame.frameType === FRAME_TYPE_PARITY) {
+      if (frame.frameIndex !== parityChunks.length)
+        throw new MultiFrameError('Missing or duplicate parity index.');
       parityChunks.push(frame.payload);
     }
   }
 
+  // V1 parity is zero-padded and cannot tell us the final chunk's true length.
+  if (maxDataFrameIndex + 1 + parityChunks.length !== totalFrames) {
+    throw new MultiFrameError(
+      'Incomplete sequence. Include the final data frame and all parity frames.',
+    );
+  }
   // Create dataChunks array sized to max index + 1
   const dataChunks: (Uint8Array | undefined)[] = new Array(maxDataFrameIndex + 1).fill(undefined);
 

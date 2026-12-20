@@ -78,5 +78,4 @@ inside the symbol span.
 - Embedded content is still a QR code: anyone who obtains the image can scan it. Without a
   password it is not confidential; with a password the envelope is confidential but the fact
   that it is encrypted is visible from the payload prefix.
-- Canvas/ImageVault research (invisible image containers) remains future research and is not
-  part of this feature.
+- [Photo codes](photo-code.md) embed a digital watermark separately from the artistic QR workflow.

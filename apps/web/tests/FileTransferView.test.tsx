@@ -40,13 +40,15 @@ describe('FileTransferView', () => {
   it('rejects files above the UI size limit with a clear error', async () => {
     render(<FileTransferView onClose={() => undefined} />);
 
-    // 256 KB + 1 byte exceeds the documented UI limit.
-    const oversized = new Uint8Array(256 * 1024 + 1);
+    // 1 MiB + 1 byte exceeds the documented UI limit.
+    const oversized = new Uint8Array(1024 * 1024 + 1);
     const file = new File([oversized], 'huge.bin', { type: 'application/octet-stream' });
     fireEvent.change(screen.getByLabelText(/file \(max/i), { target: { files: [file] } });
 
     await waitFor(() => {
-      expect(screen.getByRole('alert').textContent).toMatch(/larger than the 262,144-byte limit/i);
+      expect(screen.getByRole('alert').textContent).toMatch(
+        /larger than the 1,048,576-byte limit/i,
+      );
     });
     expect(
       (screen.getByRole('button', { name: /generate codes/i }) as HTMLButtonElement).disabled,

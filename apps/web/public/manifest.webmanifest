@@ -7,6 +7,9 @@
   "display": "standalone",
   "background_color": "#080b14",
   "theme_color": "#080b14",
+  "shortcuts": [
+    { "name": "QR Cards", "url": "/cards.html", "description": "Design a printable QR card" }
+  ],
   "icons": [
     {
       "src": "/icons/icon-192.png",

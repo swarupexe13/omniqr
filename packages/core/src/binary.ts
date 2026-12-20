@@ -100,10 +100,8 @@ const FRAME_OVERHEAD_BYTES = 4 + 1 + 1 + 4 + 4 + 4 + 32 + 32; // 82 bytes
  */
 export function maxPayloadBytesPerChunk(errorCorrectionLevel: ErrorCorrectionLevel): number {
   const capacity = MAX_VERSION_40_CAPACITY[errorCorrectionLevel];
-  // Account for base64url encoding overhead (~33%) and QR encoder overhead:
-  // ceil(N/3) * 4 <= capacity, so N <= floor(capacity * 3 / 4)
-  // Use a safety margin of 0.75 to account for QR encoder variations
-  return Math.max(1, Math.floor((((capacity - FRAME_OVERHEAD_BYTES) * 3) / 4) * 0.9));
+  // Unpadded base64url uses ceil(4 * bytes / 3) ASCII characters.
+  return Math.floor((capacity * 3) / 4) - FRAME_OVERHEAD_BYTES;
 }
 
 function readUint8(data: Uint8Array, offset: number): number {
@@ -289,13 +287,6 @@ export async function chunkFile(
   }
 
   const maxPayload = maxPayloadBytesPerChunk(options.errorCorrectionLevel);
-  const estimatedChunks = Math.ceil(file.size / maxPayload);
-  if (estimatedChunks > options.maxChunks) {
-    throw new BinaryError(
-      `File would require ${estimatedChunks} chunks, exceeding maximum ${options.maxChunks}.`,
-    );
-  }
-
   const fileBuffer = await file.arrayBuffer();
   const fileBytes = new Uint8Array(fileBuffer);
   const fileHash = await sha256(fileBytes);
@@ -310,6 +301,11 @@ export async function chunkFile(
   const metadataJson = JSON.stringify(metadata);
   const metadataBytes = new TextEncoder().encode(metadataJson);
   const separator = new Uint8Array([0]);
+
+  const prefixSize = metadataBytes.length + separator.length;
+  if (prefixSize >= maxPayload) {
+    throw new BinaryError('File metadata is too large for one frame. Shorten the filename.');
+  }
 
   // Compress if requested
   let workingBytes = fileBytes;
@@ -328,7 +324,7 @@ export async function chunkFile(
 
   // The authoritative chunk count is computed after compression: compressible
   // files produce fewer (smaller) chunks than the uncompressed estimate.
-  const totalChunks = Math.ceil(workingBytes.byteLength / maxPayload);
+  const totalChunks = Math.ceil((workingBytes.byteLength + prefixSize) / maxPayload);
   if (totalChunks > options.maxChunks) {
     throw new BinaryError(
       `File would require ${totalChunks} chunks, exceeding maximum ${options.maxChunks}.`,
@@ -341,7 +337,10 @@ export async function chunkFile(
 
   while (offset < workingBytes.byteLength) {
     const remaining = workingBytes.byteLength - offset;
-    const thisChunkLength = Math.min(maxPayload, remaining);
+    const thisChunkLength = Math.min(
+      chunkIndex === 0 ? maxPayload - prefixSize : maxPayload,
+      remaining,
+    );
     const isLast = offset + thisChunkLength >= workingBytes.byteLength;
 
     // For the first chunk, prepend metadata
@@ -453,10 +452,20 @@ export async function reassembleChunks(chunks: readonly ChunkFrame[]): Promise<B
     throw new BinaryError('Invalid metadata in first chunk.');
   }
 
+  if (
+    !metadata ||
+    typeof metadata.name !== 'string' ||
+    !Number.isSafeInteger(metadata.size) ||
+    metadata.size < 1 ||
+    metadata.size > DEFAULT_BINARY_OPTIONS.maxFileSize
+  ) {
+    throw new BinaryError('Invalid or oversized file metadata.');
+  }
+
   const compressed = (first.header.flags & FLAG_COMPRESSED) !== 0;
 
   // Concatenate payloads (skip metadata+separator on first chunk)
-  const metadataSepLen = metadataJson.length + 1;
+  const metadataSepLen = sepIndex + 1;
   const firstFileBytes = firstPayload.slice(metadataSepLen) as Uint8Array;
   const totalLength =
     firstFileBytes.length + sorted.slice(1).reduce((sum, c) => sum + c.payload.length, 0);
@@ -477,7 +486,7 @@ export async function reassembleChunks(chunks: readonly ChunkFrame[]): Promise<B
   // Decompress if needed
   if (compressed) {
     try {
-      finalBytes = (await decompressBytes(finalBytes)) as Uint8Array<ArrayBuffer>;
+      finalBytes = (await decompressBytes(finalBytes, metadata.size)) as Uint8Array<ArrayBuffer>;
     } catch {
       throw new BinaryError('Failed to decompress file data.');
     }
@@ -569,30 +578,26 @@ async function compressBytes(data: Uint8Array<ArrayBufferLike>): Promise<Uint8Ar
 /**
  * Decompresses bytes using the browser's DecompressionStream.
  */
-async function decompressBytes(data: Uint8Array<ArrayBufferLike>): Promise<Uint8Array> {
+async function decompressBytes(
+  data: Uint8Array<ArrayBufferLike>,
+  limit: number,
+): Promise<Uint8Array> {
   if (typeof DecompressionStream === 'undefined') {
     throw new BinaryError('Decompression not supported in this browser.');
   }
 
-  const stream = new DecompressionStream('deflate');
-  const writer = stream.writable.getWriter();
-  writer.write(data as unknown as Uint8Array<ArrayBuffer>);
-  writer.close();
-
-  const reader = stream.readable.getReader();
-  const chunks: Uint8Array[] = [];
+  const input = new Blob([new Uint8Array(data)]).stream();
+  const reader = input.pipeThrough(new DecompressionStream('deflate')).getReader();
+  const output = new Uint8Array(limit);
+  let offset = 0;
   while (true) {
     const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value!);
+    if (done) return output.subarray(0, offset);
+    if (offset + value.length > limit) {
+      await reader.cancel();
+      throw new BinaryError('Decompressed data exceeds the declared size.');
+    }
+    output.set(value, offset);
+    offset += value.length;
   }
-
-  const total = chunks.reduce((sum, c) => sum + c.length, 0);
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const c of chunks) {
-    out.set(c as Uint8Array, offset);
-    offset += c.length;
-  }
-  return out as Uint8Array;
 }

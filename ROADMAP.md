@@ -74,7 +74,7 @@ one stable.
 - [ ] Transform testing: JPEG and perspective distortion (needs codec/camera simulation support)
 - [x] CPU-first image integration (local cover-image upload, pure-TS compositing, protected
       patterns/quiet zone, automatic readable fallbacks, verified PNG/SVG/PDF exports)
-- [ ] Experimental invisible-image encoding research
+- [x] Experimental photo codes for digital images with verified PNG and optional JPEG exports
 - [ ] Dedicated decoder for any custom image format
 - [x] Honest compatibility labels and measured limits
 - [ ] Physical camera/print compatibility matrix (requires real-device testing)

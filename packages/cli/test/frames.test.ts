@@ -33,7 +33,7 @@ describe('frames.ts', () => {
   });
 
   it('splits large payloads into multiple data frames with zero-padded names', async () => {
-    const payload = 'x'.repeat(2500);
+    const payload = 'x'.repeat(4000);
     const result = await encodeFramesToFiles(payload, workDir, {
       parityFrames: 1,
       errorCorrectionLevel: 'M',

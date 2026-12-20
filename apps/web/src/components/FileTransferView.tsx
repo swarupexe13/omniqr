@@ -1,5 +1,7 @@
 import {
   BinaryError,
+  decodeClassicQr,
+  rasterizeQr,
   chunkFile,
   createClassicQr,
   decodeFrameFromText,
@@ -10,10 +12,15 @@ import {
   type BinaryDecodeResult,
   type QrMatrix,
 } from '@omniqr/core';
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { frameTextOnly, isLocalViewer, viewerPrefix, PHONE_URL_BUDGET } from '../lib/imageLink';
+import { fitImage } from '../lib/imageTransfer';
+import { decodeImageFile } from '../lib/imageScan';
+import { isSupportedImageFile, MAX_SCAN_FILE_BYTES, SCAN_ACCEPT } from '../lib/scan';
+import { buildFrameSequenceZip } from '../lib/framesZip';
 import { cn } from '../lib/cn';
-import { downloadBytes, downloadQrSvg } from '../lib/download';
+import { downloadBytes, downloadQrPng, downloadQrSvg } from '../lib/download';
 import { formatNumber } from '../lib/format';
 import { QrArtwork } from './QrArtwork';
 import { AlertIcon, CheckIcon, CopyIcon, DownloadIcon, UploadIcon, XIcon } from './icons';
@@ -25,11 +32,14 @@ interface FileTransferViewProps {
 type Tab = 'encode' | 'decode';
 
 /** Practical UI bound: keeps the code count and previews manageable in a browser tab. */
-const MAX_UI_FILE_BYTES = 256 * 1024;
+const MAX_UI_FILE_BYTES = 1024 * 1024;
 
 interface EncodeResult {
   readonly frameTexts: readonly string[];
-  readonly matrices: readonly QrMatrix[];
+  readonly phoneLink?: string | undefined;
+  readonly matrixAt: (index: number) => QrMatrix;
+  readonly thumbnail?: File | undefined;
+  readonly dimensions?: string | undefined;
   readonly fileName: string;
   readonly fileSize: number;
   readonly compressed: boolean;
@@ -42,9 +52,29 @@ function sanitizeFileName(name: string): string {
   return cleaned.length > 0 ? cleaned : 'payload';
 }
 
+function Thumbnail({ file }: { file: File }) {
+  const ref = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    if (ref.current) ref.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return <img ref={ref} className="transfer-thumbnail" alt="Image stored in the code" />;
+}
+
 export function FileTransferView({ onClose }: FileTransferViewProps) {
   const [tab, setTab] = useState<Tab>('encode');
 
+  const [storage, setStorage] = useState<'phone' | 'original' | 'offline'>('original');
+  const [site, setSite] = useState(location.origin);
+  const phone = storage === 'phone';
+  function chooseStorage(next: typeof storage) {
+    setStorage(next);
+    setEncodeError(null);
+    setEncodeResult(null);
+    setFrameTextCopied(false);
+  }
+  const [index, setIndex] = useState(0);
   // Encode state
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -62,14 +92,17 @@ export function FileTransferView({ onClose }: FileTransferViewProps) {
 
   function handleFilePicked(picked: File | null): void {
     setFile(picked);
+    const image = picked !== null && isSupportedImageFile(picked);
+    setStorage(image ? 'phone' : 'original');
+    const limit = image ? MAX_SCAN_FILE_BYTES : MAX_UI_FILE_BYTES;
     setFileError(null);
     setEncodeResult(null);
     setEncodeError(null);
     setFrameTextCopied(false);
 
-    if (picked !== null && picked.size > MAX_UI_FILE_BYTES) {
+    if (picked !== null && picked.size > limit) {
       setFileError(
-        `This file (${formatNumber(picked.size)} bytes) is larger than the ${formatNumber(MAX_UI_FILE_BYTES)}-byte limit for QR file transfer.`,
+        `This file (${formatNumber(picked.size)} bytes) is larger than the ${formatNumber(limit)}-byte limit for QR file transfer.`,
       );
       setFile(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -82,19 +115,35 @@ export function FileTransferView({ onClose }: FileTransferViewProps) {
     setEncodeError(null);
     setEncodeResult(null);
     try {
-      const chunks = await chunkFile(file, DEFAULT_BINARY_OPTIONS);
+      const prefix = phone ? viewerPrefix(site) : '';
+      const small =
+        storage !== 'original'
+          ? await fitImage(file, phone ? PHONE_URL_BUDGET - prefix.length : undefined)
+          : null;
+      const encoded = small?.file ?? file;
+      const chunks = small?.chunks ?? (await chunkFile(encoded, DEFAULT_BINARY_OPTIONS));
       const frameTexts = chunks.map((chunk) => base64urlEncode(serializeBinaryFrame(chunk)));
-      const matrices = frameTexts.map((text) =>
-        createClassicQr(text, {
-          errorCorrectionLevel: DEFAULT_BINARY_OPTIONS.errorCorrectionLevel,
-        }),
-      );
+      const phoneLink = phone ? prefix + frameTexts[0]! : undefined;
+      const matrixAt = (i: number) =>
+        createClassicQr(phoneLink ?? frameTexts[i]!, {
+          errorCorrectionLevel: small && !phone ? 'L' : DEFAULT_BINARY_OPTIONS.errorCorrectionLevel,
+        });
+      if (phoneLink) {
+        const raster = rasterizeQr(matrixAt(0), { targetSize: 1024, margin: 4 });
+        if (decodeClassicQr(raster.data, raster.width, raster.height)?.text !== phoneLink)
+          throw new BinaryError('The image link could not be verified. Try another image.');
+      }
+      setIndex(0);
+      setFrameTextCopied(false);
       const compressed = ((chunks[0]?.header.flags ?? 0) & 0x02) !== 0;
       setEncodeResult({
         frameTexts,
-        matrices,
-        fileName: file.name,
-        fileSize: file.size,
+        phoneLink,
+        matrixAt,
+        fileName: encoded.name,
+        fileSize: encoded.size,
+        thumbnail: small?.file,
+        dimensions: small?.dimensions,
         compressed,
       });
     } catch (error: unknown) {
@@ -108,6 +157,35 @@ export function FileTransferView({ onClose }: FileTransferViewProps) {
     }
   }
 
+  async function readCodes(files: File[]) {
+    if (!files.length) return;
+    setDecodeBusy(true);
+    setDecodeResult(null);
+    setDecodeError(null);
+    const collected = new Set(
+      (decodeResult ? '' : frameText)
+        .split(/\r?\n/)
+        .map((t) => t.trim())
+        .filter(Boolean),
+    );
+    let failed = 0;
+    for (const image of files) {
+      try {
+        const text = await decodeImageFile(image);
+        if (!text) throw new Error();
+        const raw = frameTextOnly(text);
+        decodeFrameFromText(raw);
+        collected.add(raw);
+      } catch {
+        failed++;
+      }
+    }
+    setFrameText([...collected].join('\n'));
+    if (failed)
+      setDecodeError(`Could not read ${failed} file code(s). Try the original PNG exports.`);
+    setDecodeBusy(false);
+  }
+
   async function handleDecode(): Promise<void> {
     setDecodeBusy(true);
     setDecodeError(null);
@@ -117,7 +195,7 @@ export function FileTransferView({ onClose }: FileTransferViewProps) {
         .split(/\r?\n/)
         .map((line) => line.trim())
         .filter((line) => line.length > 0);
-      const chunks = lines.map((line) => decodeFrameFromText(line));
+      const chunks = lines.map((line) => decodeFrameFromText(frameTextOnly(line)));
       const result = await reassembleChunks(chunks);
       setDecodeResult(result);
     } catch (error: unknown) {
@@ -133,10 +211,36 @@ export function FileTransferView({ onClose }: FileTransferViewProps) {
 
   async function copyFrameText(): Promise<void> {
     if (encodeResult === null) return;
-    await navigator.clipboard.writeText(encodeResult.frameTexts.join('\n'));
-    setFrameTextCopied(true);
+    try {
+      await navigator.clipboard.writeText(
+        encodeResult.phoneLink ?? encodeResult.frameTexts.join('\n'),
+      );
+      setFrameTextCopied(true);
+    } catch {
+      setEncodeError('Clipboard unavailable. Download the PNG codes instead.');
+    }
   }
 
+  const matrix = useMemo(() => encodeResult?.matrixAt(index), [encodeResult, index]);
+  async function saveCodes(all: boolean) {
+    if (!encodeResult || !matrix) return;
+    setEncodeBusy(true);
+    setEncodeError(null);
+    try {
+      if (all) {
+        const zip = await buildFrameSequenceZip(
+          encodeResult.frameTexts.length,
+          encodeResult.matrixAt,
+          { targetSize: 1024 },
+        );
+        downloadBytes(zip, 'omniqr-codes.zip', 'application/zip');
+      } else await downloadQrPng(matrix, 1024, `omniqr-file-${index + 1}.png`);
+    } catch {
+      setEncodeError('Could not save the codes. Try a smaller file.');
+    } finally {
+      setEncodeBusy(false);
+    }
+  }
   const frameCount = encodeResult?.frameTexts.length ?? 0;
 
   return (
@@ -189,17 +293,17 @@ export function FileTransferView({ onClose }: FileTransferViewProps) {
           className="module-panel"
         >
           <p className="module-lede">
-            Splits a small file into several standard QR codes with SHA-256 integrity checks and
-            optional compression. Everything stays on this device; the receiving side pastes the
-            frame texts to rebuild the exact file.
+            Choose an image for a phone camera link or transfer an original file with OmniQR.
+            Everything is prepared on this device.
           </p>
 
           <div>
             <label htmlFor="filetransfer-file" className="module-label">
-              File (max {formatNumber(MAX_UI_FILE_BYTES)} bytes)
+              File (max 1 MiB original · 20 MiB for image resizing)
             </label>
             <input
               ref={fileInputRef}
+              disabled={encodeBusy}
               id="filetransfer-file"
               type="file"
               onChange={(event) => handleFilePicked(event.target.files?.[0] ?? null)}
@@ -213,6 +317,80 @@ export function FileTransferView({ onClose }: FileTransferViewProps) {
             ) : null}
           </div>
 
+          {file && isSupportedImageFile(file) && (
+            <>
+              <fieldset className="transfer-choice" disabled={encodeBusy}>
+                <legend className="sr-only">Image storage</legend>
+                <label>
+                  <input
+                    type="radio"
+                    name="storage"
+                    checked={phone}
+                    onChange={() => chooseStorage('phone')}
+                  />{' '}
+                  Phone camera · One QR
+                  <small>Scan and tap the link to see a small, resized copy.</small>
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="storage"
+                    checked={storage === 'original'}
+                    disabled={file.size > MAX_UI_FILE_BYTES}
+                    onChange={() => chooseStorage('original')}
+                  />{' '}
+                  Original
+                  <small>
+                    {file.size > MAX_UI_FILE_BYTES
+                      ? 'Over 1 MiB'
+                      : 'Exact bytes · OmniQR Reassemble'}
+                  </small>
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="storage"
+                    checked={storage === 'offline'}
+                    onChange={() => chooseStorage('offline')}
+                  />{' '}
+                  Offline thumbnail
+                  <small>OmniQR scanner only. Phone cameras show text.</small>
+                </label>
+              </fieldset>
+              {phone ? (
+                <div className="viewer-options">
+                  <p className="module-lede">
+                    The QR carries the thumbnail in a link. Your phone needs access to the viewer
+                    website. Anyone with the link can see the image. Use only a trusted OmniQR site.
+                  </p>
+                  <label htmlFor="viewer-site" className="module-label">
+                    OmniQR viewer site
+                  </label>
+                  <input
+                    type="url"
+                    id="viewer-site"
+                    className="module-code w-full"
+                    value={site}
+                    disabled={encodeBusy}
+                    onChange={(e) => {
+                      setSite(e.target.value);
+                      chooseStorage('phone');
+                    }}
+                  />
+                  {isLocalViewer(location.hostname) && site === location.origin && (
+                    <p className="viewer-warning" role="status">
+                      Local preview only. A different phone cannot open localhost. Enter your
+                      deployed HTTPS OmniQR site above to share.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="field-hint">
+                  Ordinary phone scanners show encoded text in this mode. Use OmniQR to view it.
+                </p>
+              )}
+            </>
+          )}
           {fileError !== null ? (
             <p role="alert" className="field-error !mt-0">
               <AlertIcon className="mt-0.5 size-4 shrink-0" />
@@ -228,7 +406,7 @@ export function FileTransferView({ onClose }: FileTransferViewProps) {
               aria-busy={encodeBusy}
               className="btn btn-primary"
             >
-              {encodeBusy ? 'Splitting…' : 'Generate codes'}
+              {encodeBusy ? 'Working…' : 'Generate codes'}
             </button>
           </div>
 
@@ -239,8 +417,27 @@ export function FileTransferView({ onClose }: FileTransferViewProps) {
             </p>
           ) : null}
 
-          {encodeResult !== null ? (
+          {encodeResult && matrix ? (
             <>
+              {encodeResult.phoneLink && (
+                <div className="module-summary">
+                  <span>Scan with your camera and tap the link to view the image.</span>
+                  <a
+                    className="btn btn-secondary btn-sm"
+                    href={encodeResult.phoneLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Preview image link
+                  </a>
+                </div>
+              )}
+              {encodeResult.thumbnail && (
+                <div className="module-summary">
+                  <Thumbnail file={encodeResult.thumbnail} />
+                  {encodeResult.fileName} · {encodeResult.dimensions} px
+                </div>
+              )}
               <div className="module-summary">
                 <span>
                   {formatNumber(frameCount)} code{frameCount === 1 ? '' : 's'} ·{' '}
@@ -262,7 +459,11 @@ export function FileTransferView({ onClose }: FileTransferViewProps) {
                   ) : (
                     <CopyIcon className="size-3.5" aria-hidden="true" />
                   )}
-                  {frameTextCopied ? 'Copied' : 'Copy frame text'}
+                  {frameTextCopied
+                    ? 'Copied'
+                    : encodeResult.phoneLink
+                      ? 'Copy image link'
+                      : 'Copy frame text'}
                 </button>
               </div>
 
@@ -304,38 +505,64 @@ export function FileTransferView({ onClose }: FileTransferViewProps) {
                 </div>
               </div>
 
-              <ul className="module-cards">
-                {encodeResult.matrices.map((matrix, index) => (
-                  <li key={index} className="module-card">
-                    <div className="module-card-head">
-                      <span>
-                        Code {index + 1} / {frameCount}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          downloadQrSvg(
-                            matrix,
-                            1024,
-                            `omniqr-file-${String(index + 1).padStart(3, '0')}-of-${String(frameCount).padStart(3, '0')}.svg`,
-                          )
-                        }
-                        className="btn btn-secondary btn-sm"
-                      >
-                        <DownloadIcon className="size-3.5" aria-hidden="true" />
-                        SVG
-                      </button>
-                    </div>
-                    <div className="module-qr">
-                      <QrArtwork matrix={matrix} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              <div className="module-card">
+                <div className="module-card-head">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={!index}
+                    onClick={() => setIndex(index - 1)}
+                  >
+                    Previous
+                  </button>
+                  <span aria-live="polite">
+                    Code {index + 1} / {frameCount}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={index + 1 >= frameCount}
+                    onClick={() => setIndex(index + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+                <div className="module-qr">
+                  <QrArtwork matrix={matrix} />
+                </div>
+                <div className="module-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={encodeBusy}
+                    onClick={() => void saveCodes(false)}
+                  >
+                    Save PNG
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => downloadQrSvg(matrix, 1024, `omniqr-file-${index + 1}.svg`)}
+                  >
+                    SVG
+                  </button>
+                  {frameCount > 1 && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={encodeBusy}
+                      onClick={() => void saveCodes(true)}
+                    >
+                      {encodeBusy ? 'Working…' : 'All PNGs (ZIP)'}
+                    </button>
+                  )}
+                </div>
+              </div>
 
               <p className="field-hint !mt-0">
-                Every code carries a SHA-256 integrity check. Scan or copy each code, then paste the
-                texts into the Reassemble tab to rebuild the file byte-for-byte.
+                {encodeResult.phoneLink
+                  ? 'Use the downloaded PNG at full resolution. The viewer needs the complete link.'
+                  : 'Keep every code. In Reassemble, select all PNGs together or paste their frame texts.'}
               </p>
             </>
           ) : null}
@@ -348,16 +575,30 @@ export function FileTransferView({ onClose }: FileTransferViewProps) {
           className="module-panel"
         >
           <p className="module-lede">
-            Paste the frame texts you collected (one per line). Order does not matter. The file is
-            only rebuilt when every code is present and every hash verifies.
+            Select the QR images from Encode (unzip first), or paste one frame per line. Order does
+            not matter.
           </p>
-
+          <label className="module-label">
+            {decodeResult ? 'Start a new transfer with QR images' : 'Add QR images'}
+            <input
+              type="file"
+              multiple
+              accept={SCAN_ACCEPT}
+              className="file-input"
+              disabled={decodeBusy}
+              onChange={(e) => {
+                void readCodes(Array.from(e.target.files ?? []));
+                e.target.value = '';
+              }}
+            />
+          </label>
           <div>
             <label htmlFor="filetransfer-frames" className="module-label">
               Frame texts
             </label>
             <textarea
               id="filetransfer-frames"
+              disabled={decodeBusy}
               value={frameText}
               onChange={(event) => {
                 setFrameText(event.target.value);
@@ -378,8 +619,22 @@ export function FileTransferView({ onClose }: FileTransferViewProps) {
               aria-busy={decodeBusy}
               className="btn btn-primary"
             >
-              {decodeBusy ? 'Reassembling…' : 'Reassemble file'}
+              {decodeBusy ? 'Reading…' : 'Reassemble file'}
             </button>
+            {frameText && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={decodeBusy}
+                onClick={() => {
+                  setFrameText('');
+                  setDecodeResult(null);
+                  setDecodeError(null);
+                }}
+              >
+                Clear frames
+              </button>
+            )}
           </div>
 
           {decodeError !== null ? (

@@ -12,6 +12,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        image: fileURLToPath(new URL('./image.html', import.meta.url)),
+        cards: fileURLToPath(new URL('./cards.html', import.meta.url)),
         unlock: fileURLToPath(new URL('./unlock.html', import.meta.url)),
       },
     },

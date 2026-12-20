@@ -38,10 +38,9 @@ are shown for them:
   exports. The research review in
   [`docs/research/phase-5-colour-codes.md`](research/phase-5-colour-codes.md) explains why colour
   encoding is gated on stronger evidence and a decoder design.
-- **Image-research modes** such as invisible-image data encoding, ImageVault/photo containers, a
-  custom image decoder, AI image generation, or "hide a file in a picture" modes. OmniQR Canvas
-  only performs real cover-image artistic QR compositing with protected QR modules and decode
-  verification. Nothing in the Canvas workspace claims research modes exist.
+- **Camera recognition of hidden photo codes.** [Photo codes](specifications/photo-code.md) are
+  for digital image files. They store text or a link. Arbitrary photo file containers, AI
+  image generation and reliable recovery after editing are outside this feature.
 - **Colour/data capacity claims beyond ISO byte capacity.** The capacity meter reports exact
   UTF-8 byte capacity of standard QR versions 1–40 at L/M/Q/H, and refuses over-capacity content
   without truncation.

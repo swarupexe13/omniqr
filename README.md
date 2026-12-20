@@ -9,6 +9,41 @@ colour, animated, and network-assisted modes should share one carefully designed
 The project is being built in phases. Only features that work and are tested are presented as
 available.
 
+## QR Cards
+
+Open **Make a QR card** or visit `/cards.html` to create a 1080 × 1350 PNG with a custom
+caption and five colour options. Cards supports English, Hindi, Spanish, Portuguese, French
+and Arabic. The full studio remains in English. A style link shares only the colour and
+language. The PNG contains the actual QR payload and caption, so share it intentionally.
+
+See [global delivery](docs/global-delivery.md) for CDN setup, the initial transfer budgets,
+a local container check and a traffic model for ten million visits per day.
+
+## Add a QR to a photo
+
+Choose **Add a QR to a photo → Phone camera**. Enter a link or note, select a picture
+and choose **Create photo code**. **Corner QR** keeps the full picture with a visible
+QR in the selected corner. **Photo blend** mixes the centre crop with the QR pattern.
+Ordinary QR readers need a visible pattern. Test the saved image on the intended phone.
+
+For a normal-looking photo choose **Hidden · OmniQR only**. The recipient opens the
+image in **OmniQR → Scan → Upload image**. Ordinary camera apps cannot read this mode.
+It provides no secrecy or sender authentication. See [format and limits](docs/specifications/photo-code.md).
+
+## Store an image or file in a QR
+
+Choose **Store an image or file** (Alt+F) and pick an image. **Phone camera · One QR**
+encodes a small, lossy thumbnail in a link. Scan and tap the link to open the picture in
+the browser. The URL fragment contains the encoded file. Anyone with the link can read it.
+Use a trusted HTTPS deployment of this build with `/image.html` reachable by the recipient.
+Localhost links only work on the computer serving them. No photo upload is needed.
+For a full-resolution photo already hosted online, put its HTTPS link in the main text editor.
+
+**Offline thumbnail** produces a single OmniQR frame. **Original** preserves files up
+to 1 MiB across one or more codes. A standard camera can show raw text for these formats.
+OmniQR Scan previews single-frame images, including existing codes. Use **Files → Reassemble**
+with all PNG codes for a multi-frame transfer. Unzip first if needed.
+
 ## Current status
 
 **Phases 1A–1C, 2, 3, 4, 5 (multi-frame core), 7 (CLI, bulk, self-hosted Docker build), the
@@ -82,7 +117,7 @@ described below.**
 
 ### Not implemented yet
 
-Invisible-image encoding, colour codes, animated transfer, JPEG/perspective transform testing, and
+Colour codes, animated transfer, perspective-corrected photo scanning, and
 multi-file directory support are **not** available. They are planned and documented in
 [ROADMAP.md](ROADMAP.md), not mocked in the interface. No hosted unlock service, accounts, or
 server-enforced rate limits exist, and the project has not received an independent security audit.

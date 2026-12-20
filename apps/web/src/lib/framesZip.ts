@@ -54,16 +54,25 @@ export async function buildFramesZip(
   matrices: readonly QrMatrix[],
   options: BuildFramesZipOptions,
 ): Promise<Uint8Array> {
-  if (matrices.length === 0) {
+  return buildFrameSequenceZip(matrices.length, (index) => matrices[index]!, options);
+}
+
+// Generate dense matrices one at a time so a large transfer stays memory bounded.
+export async function buildFrameSequenceZip(
+  count: number,
+  matrixAt: (index: number) => QrMatrix,
+  options: BuildFramesZipOptions,
+): Promise<Uint8Array> {
+  if (count === 0) {
     throw new Error('There are no frames to export.');
   }
 
   const rasterToPng = options.rasterToPng ?? canvasRasterToPng;
-  const width = String(matrices.length).length;
+  const width = String(count).length;
 
   const entries: ZipEntry[] = [];
-  for (let index = 0; index < matrices.length; index++) {
-    const bytes = await rasterToPng(matrices[index]!, options.targetSize);
+  for (let index = 0; index < count; index++) {
+    const bytes = await rasterToPng(matrixAt(index), options.targetSize);
     entries.push({
       name: `frame-${String(index + 1).padStart(width, '0')}.png`,
       bytes,

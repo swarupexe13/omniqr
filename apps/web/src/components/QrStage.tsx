@@ -228,20 +228,88 @@ export function StagePlaceholder({ state }: { readonly state: 'empty' | 'error' 
   const lit = useMemo(() => (isError ? [0, 4, 8] : [0, 1, 3, 5, 6, 8]), [isError]);
   return (
     <div className={cn('stage-empty', isError && 'is-error')} aria-hidden="true">
-      <div className="stage-empty-rings">
-        <div className="stage-empty-glyph">
-          {Array.from({ length: 9 }, (_, index) => (
-            <span key={index} className={lit.includes(index) ? 'is-lit' : undefined} />
-          ))}
+      {isError ? (
+        <div className="stage-empty-rings">
+          <div className="stage-empty-glyph">
+            {Array.from({ length: 9 }, (_, index) => (
+              <span key={index} className={lit.includes(index) ? 'is-lit' : undefined} />
+            ))}
+          </div>
         </div>
-      </div>
+      ) : (
+        <svg viewBox="0 0 300 196" className="prism" fill="none">
+          <defs>
+            <linearGradient id="prism-edge" x2="1" y2="1">
+              <stop stopColor="#78fff8" />
+              <stop offset=".46" stopColor="#b9aaff" />
+              <stop offset="1" stopColor="#7754ff" />
+            </linearGradient>
+            <linearGradient id="prism-face" x2=".8" y2="1">
+              <stop stopColor="#5954bc" />
+              <stop offset="1" stopColor="#201450" />
+            </linearGradient>
+          </defs>
+          <g stroke="url(#prism-edge)">
+            <ellipse cx="150" cy="125" rx="141" ry="46" strokeDasharray="2 6" opacity=".55" />
+            {[46, 23, 0].map((dy) => (
+              <g key={dy} transform={`translate(150 ${76 + dy}) scale(1 .56) rotate(45)`}>
+                <rect
+                  x="-79"
+                  y="-79"
+                  width="158"
+                  height="158"
+                  rx="18"
+                  fill={dy === 0 ? 'url(#prism-face)' : '#6345ff'}
+                  fillOpacity={dy === 0 ? 1 : 0.25}
+                  strokeWidth="2"
+                />
+                <rect x="-75" y="-75" width="150" height="150" rx="15" opacity=".4" />
+              </g>
+            ))}
+          </g>
+          <g transform="translate(150 76) scale(1 .56) rotate(45) translate(-54 -54)">
+            {[
+              '111010111',
+              '101000101',
+              '111011111',
+              '000001000',
+              '101110101',
+              '000100010',
+              '111011011',
+              '101001010',
+              '111010110',
+            ].map((row, y) =>
+              Array.from(
+                row,
+                (bit, x) =>
+                  bit === '1' && (
+                    <rect
+                      key={y * 9 + x}
+                      x={12 * x}
+                      y={12 * y}
+                      width="10"
+                      height="10"
+                      rx="2"
+                      fill={x + y < 8 ? '#f9faff' : '#79fafa'}
+                    />
+                  ),
+              ),
+            )}
+          </g>
+          <path
+            stroke="#97faff"
+            strokeWidth="2"
+            d="M39 41h12m-6-6v12m202 5h8m-4-4v8M67 164h8m-4-4v8"
+          />
+        </svg>
+      )}
       <p className="stage-empty-title">
         {isError ? 'Nothing was generated' : 'Chamber standing by'}
       </p>
       <p className="stage-empty-text">
         {isError
-          ? 'Resolve the message on the left. The stage never renders a code that failed verification.'
-          : 'Enter content to encode. The real QR matrix appears here the moment it passes independent decode verification.'}
+          ? 'Check the highlighted field and try again.'
+          : 'Add content to see your code in 3D.'}
       </p>
     </div>
   );

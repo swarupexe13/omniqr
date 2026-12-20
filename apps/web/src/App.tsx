@@ -32,10 +32,21 @@ import { ScanView } from './components/ScanView';
 import { HistoryView } from './components/HistoryView';
 import { SettingsView } from './components/SettingsView';
 import { MultiFrameView } from './components/MultiFrameView';
+import { PhotoCodeView } from './components/PhotoCodeView';
 import { FileTransferView } from './components/FileTransferView';
 import { BulkView } from './components/BulkView';
 import {
   AlertIcon,
+  LinkIcon,
+  WifiIcon,
+  UserIcon,
+  MailIcon,
+  MessageIcon,
+  PhoneIcon,
+  MapPinIcon,
+  CalendarIcon,
+  LockIcon,
+  ImageIcon,
   ArrowUpRightIcon,
   CubeIcon,
   DownloadIcon,
@@ -58,6 +69,18 @@ import { CONTENT_MODES, MODE_STATUS, type ContentMode } from './lib/presets';
 import { downloadQrPdf } from './lib/pdfExport';
 import { ThemeSyncEvent, type ThemeSyncDetail } from './lib/themeSync';
 
+const MODE_ICONS = {
+  text: LinkIcon,
+  wifi: WifiIcon,
+  contact: UserIcon,
+  email: MailIcon,
+  sms: MessageIcon,
+  phone: PhoneIcon,
+  location: MapPinIcon,
+  event: CalendarIcon,
+  secure: LockIcon,
+  artistic: ImageIcon,
+};
 const REPOSITORY_URL = 'https://github.com/swarupexe13/omniqr';
 const ROADMAP_URL = `${REPOSITORY_URL}/blob/main/ROADMAP.md`;
 
@@ -182,6 +205,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [multiFrameOpen, setMultiFrameOpen] = useState(false);
   const [multiFrameText, setMultiFrameText] = useState('');
+  const [photoOpen, setPhotoOpen] = useState(false);
   const [fileTransferOpen, setFileTransferOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -413,6 +437,7 @@ export function App() {
     historyOpen ||
     settingsOpen ||
     multiFrameOpen ||
+    photoOpen ||
     fileTransferOpen ||
     bulkOpen ||
     shortcutsOpen;
@@ -431,6 +456,8 @@ export function App() {
           setSettingsOpen(false);
         } else if (multiFrameOpen) {
           setMultiFrameOpen(false);
+        } else if (photoOpen) {
+          setPhotoOpen(false);
         } else if (fileTransferOpen) {
           setFileTransferOpen(false);
         } else if (bulkOpen) {
@@ -465,6 +492,7 @@ export function App() {
     historyOpen,
     settingsOpen,
     multiFrameOpen,
+    photoOpen,
     fileTransferOpen,
     bulkOpen,
     modalOpen,
@@ -523,7 +551,7 @@ export function App() {
             </span>
             <span className="brand-text">
               <span className="brand-name">OmniQR</span>
-              <span className="brand-tag">Spatial encoding studio</span>
+              <span className="brand-tag">QR studio</span>
             </span>
           </a>
           <ThemeToggle />
@@ -662,7 +690,9 @@ export function App() {
             Classic QR / Local generation
           </p>
           <div className="topbar-facts">
-            <span className="badge">ISO/IEC 18004</span>
+            <a href="/cards.html" target="_blank" rel="noopener" className="card-link">
+              <span aria-hidden="true" /> Make a QR card <ArrowUpRightIcon className="size-4" />
+            </a>
             <span className="badge badge-success">Browser-local</span>
             <button
               type="button"
@@ -681,16 +711,27 @@ export function App() {
           <section aria-labelledby="create-heading" className="editor-panel">
             <div className="editor-head">
               <h1 id="create-heading" className="display-title">
-                Type it.{' '}
-                <span className="display-title-accent">
-                  <br />
-                  Scan it.
-                </span>
+                Type it. <span className="display-title-accent">Scan it.</span>
               </h1>
-              <p className="lede">
-                Turn text, links, or everyday details into a standard QR code. Everything is
-                generated in this browser tab — no upload, no account, no tracking.
-              </p>
+              <p className="lede">Create a QR code as you type. Your data stays on this device.</p>
+              <button
+                type="button"
+                className="image-entry photo-entry"
+                onClick={() => setPhotoOpen(true)}
+              >
+                <ImageIcon className="size-5" aria-hidden="true" />
+                <span>Add a QR to a photo</span>
+                <ArrowUpRightIcon className="size-4 ml-auto" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="image-entry file-entry"
+                onClick={() => setFileTransferOpen(true)}
+              >
+                <UploadIcon className="size-5" aria-hidden="true" />
+                <span>Store an image or file</span>
+                <ArrowUpRightIcon className="size-4 ml-auto" aria-hidden="true" />
+              </button>
             </div>
 
             <div className="editor-section">
@@ -711,6 +752,7 @@ export function App() {
                 <legend className="sr-only">Content type</legend>
                 <div className="mode-grid">
                   {CONTENT_MODES.map((definition) => {
+                    const Icon = MODE_ICONS[definition.id];
                     const selected = mode === definition.id;
                     return (
                       <label
@@ -729,6 +771,7 @@ export function App() {
                           onChange={() => handleModeChange(definition.id)}
                           className="sr-only"
                         />
+                        <Icon className="size-4" aria-hidden="true" />
                         <span>{definition.label}</span>
                       </label>
                     );
@@ -779,7 +822,7 @@ export function App() {
                   aria-label="QR byte capacity used"
                   aria-valuemin={0}
                   aria-valuemax={100}
-                  aria-valuenow={capacityPercent}
+                  aria-valuenow={Math.min(100, capacityPercent)}
                 >
                   <div className="capacity-labels">
                     <span>Byte capacity · level {effectiveLevel}</span>
@@ -964,7 +1007,7 @@ export function App() {
                       <p className="scan-proof-note">
                         {showScanProof
                           ? 'Exact export geometry. Flat, quiet zone included.'
-                          : 'This dock shows the flat, scan-ready code once verified.'}
+                          : 'Your flat code will appear here after verification.'}
                       </p>
                     </div>
                   </aside>
@@ -981,8 +1024,8 @@ export function App() {
                     <span className="badge badge-cyan">Canvas</span>
                     <span>
                       {isArtisticReady
-                        ? 'Before/after compare uses the exact verified raster. Stage colour accents are decorative preview only; exports stay scannable. Multi-colour high-density QR and image-research modes are not offered in this build.'
-                        : 'Dedicated image workspace: drop a cover image, generate, then compare original artwork with the verified QR. Colour accents are decorative preview only; exports stay flat and verifiable. Multi-colour high-density QR and image-research modes are not offered.'}
+                        ? 'Compare the artwork with the verified export. Test a scan before printing.'
+                        : 'Artistic mode uses an image as decoration. To encode the image itself, choose Store an image or file.'}
                     </span>
                   </p>
                 ) : null}
@@ -1150,6 +1193,18 @@ export function App() {
         </div>
       )}
 
+      {photoOpen && (
+        <div className="modal-layer" role="dialog" aria-modal="true" aria-labelledby="photo-title">
+          <PhotoCodeView
+            initialText={mode === 'text' ? text : ''}
+            onClose={() => setPhotoOpen(false)}
+            onScan={() => {
+              setPhotoOpen(false);
+              setScanOpen(true);
+            }}
+          />
+        </div>
+      )}
       {fileTransferOpen && (
         <div
           className="modal-layer"

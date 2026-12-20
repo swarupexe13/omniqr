@@ -46,15 +46,15 @@ describe('MultiFrameView', () => {
     const user = userEvent.setup();
     render(<MultiFrameView onClose={() => undefined} />);
 
-    // 2500 bytes of text exceeds the 1000-byte chunk cap, forcing multiple data frames.
+    // 2500 bytes of text exceeds the 1726-byte chunk cap, forcing multiple data frames.
     setFieldValue(/text to split/i, 'x'.repeat(2500));
     await user.click(screen.getByRole('button', { name: /generate frames/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/4 codes · 3 data \+ 1 parity/i)).toBeTruthy();
+      expect(screen.getByText(/3 codes · 2 data \+ 1 parity/i)).toBeTruthy();
     });
-    // 3 data frames + 1 parity frame = 4 previews
-    expect(screen.getAllByRole('img', { name: /generated qr code preview/i }).length).toBe(4);
+    // 2 data frames + 1 parity frame = 3 previews
+    expect(screen.getAllByRole('img', { name: /generated qr code preview/i }).length).toBe(3);
     expect(screen.getByText(/2,500 bytes/i)).toBeTruthy();
   });
 

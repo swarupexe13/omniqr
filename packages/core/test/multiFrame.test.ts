@@ -154,6 +154,20 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
   });
 
   describe('encodeDataToFrameStrings', () => {
+    it('does not silently truncate a missing last data frame', async () => {
+      const result = await encodeDataToFrameStrings(new Uint8Array(2500));
+      await expect(
+        decodeFramesToData(result.frameStrings.filter((_, i) => i !== 1)),
+      ).rejects.toThrow(MultiFrameError);
+    });
+    it('fits a full high-recovery frame', async () => {
+      const result = await encodeDataToQrMatrices(new Uint8Array(1000), {
+        ...DEFAULT_MULTI_FRAME_OPTIONS,
+        errorCorrectionLevel: 'H',
+      });
+      expect(result.dataFrameCount).toBe(2);
+    });
+
     it('produces one base64url string per frame, data frames first', async () => {
       const content = new TextEncoder().encode('multi-frame string round-trip');
       const result = await encodeDataToFrameStrings(content, DEFAULT_MULTI_FRAME_OPTIONS);
@@ -249,7 +263,7 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
         content[i] = i % 256;
       }
 
-      const options = { ...DEFAULT_MULTI_FRAME_OPTIONS, parityFrames: 1 };
+      const options = { ...DEFAULT_MULTI_FRAME_OPTIONS, maxChunkSize: maxChunk, parityFrames: 1 };
       const result = await encodeDataToQrMatrices(content, options);
 
       const frameStrings = [];
@@ -300,7 +314,7 @@ describe('multiFrame.ts — OmniQR Multi-Frame', () => {
         content[i] = i % 256;
       }
 
-      const options = { ...DEFAULT_MULTI_FRAME_OPTIONS, parityFrames: 1 };
+      const options = { ...DEFAULT_MULTI_FRAME_OPTIONS, maxChunkSize: maxChunk, parityFrames: 1 };
       const result = await encodeDataToQrMatrices(content, options);
 
       const frameStrings = [];

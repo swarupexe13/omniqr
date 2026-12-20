@@ -342,10 +342,8 @@ export function MultiFrameView({ onClose, initialText }: MultiFrameViewProps) {
               </ul>
 
               <p className="field-hint !mt-0">
-                Scan each code and paste its text into the Reassemble tab. With{' '}
-                {formatNumber(encodeResult.parityFrameCount)} parity code
-                {encodeResult.parityFrameCount === 1 ? '' : 's'}, up to the same number of lost
-                codes can still be rebuilt.
+                Keep the final data code and all parity codes. Each parity group can recover one
+                missing earlier data code. Paste the frame texts in Reassemble.
               </p>
             </>
           ) : null}

@@ -53,8 +53,9 @@ describe('PWA assets', () => {
 
   it('the service worker implements the offline strategy', () => {
     const sw = readPublic('sw.js');
-    expect(sw).toContain("const CACHE_NAME = 'omniqr-cache-v2'");
-    expect(sw).toContain("const PRECACHE_URLS = ['/', '/unlock.html']");
+    expect(sw).toContain("const CACHE_NAME = 'omniqr-cache-__RELEASE__'");
+    expect(sw).toContain("key.startsWith('omniqr-cache-')");
+    expect(sw).toContain('ROUTE_ASSETS');
     expect(sw).toContain("addEventListener('install'");
     expect(sw).toContain("addEventListener('activate'");
     expect(sw).toContain("addEventListener('fetch'");
@@ -77,6 +78,7 @@ describe('PWA assets', () => {
     const config = readFileSync(join(webRoot, 'vite.config.ts'), 'utf8');
     expect(config).toContain('index.html');
     expect(config).toContain('unlock.html');
+    expect(config).toContain('cards.html');
   });
 
   it('the HTML shell links the manifest and touch icon', () => {

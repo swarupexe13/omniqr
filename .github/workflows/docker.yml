@@ -29,7 +29,7 @@ jobs:
 
       - name: Smoke-test the served app
         run: |
-          docker run -d --rm -p 8080:80 --name omniqr-selftest omniqr:selftest
+          docker run -d --rm -p 127.0.0.1:8080:80 --name omniqr-selftest omniqr:selftest
           trap 'docker logs omniqr-selftest; docker stop omniqr-selftest' EXIT
 
           up=false
@@ -60,4 +60,5 @@ jobs:
             exit 1
           fi
 
+          node scripts/check-delivery.mjs
           echo "Docker smoke test passed."
