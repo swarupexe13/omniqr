@@ -24,6 +24,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BrandMark } from './components/BrandMark';
 import { ThemeToggle } from './components/ThemeToggle';
 import { InstallAppButton } from './components/InstallAppButton';
+import { PresentQr } from './components/PresentQr';
 import { QrArtwork } from './components/QrArtwork';
 import { RasterArtwork } from './components/RasterArtwork';
 import { PreviewPlaceholder } from './components/PreviewPlaceholder';
@@ -445,6 +446,7 @@ export function App() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return;
       if (event.key === 'Escape') {
         if (shortcutsOpen) {
           event.preventDefault();
@@ -818,6 +820,12 @@ export function App() {
                 </div>
               </div>
 
+              {showScanProof && hasStageContent && (
+                <PresentQr
+                  raster={stageRaster ?? (qr.status === 'ready' ? qr.artifact.raster : null)}
+                  confirmExport={confirmBeforeExport}
+                />
+              )}
               <div className="capacity-block">
                 <div
                   role="progressbar"

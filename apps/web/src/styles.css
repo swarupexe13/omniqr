@@ -4951,3 +4951,56 @@ kbd,
     display: block;
   }
 }
+
+.present-launch {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  margin-top: 0.65rem;
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius-md);
+  background: linear-gradient(110deg, #4936c9, #5140ce 55%, #15678a);
+  color: white;
+  font-weight: 650;
+  box-shadow: var(--shadow-sm);
+}
+.present-launch:hover {
+  filter: brightness(1.1);
+}
+.present-launch span {
+  margin-left: auto;
+  font-size: 0.76rem;
+  font-weight: 450;
+}
+.present-dialog {
+  margin: auto;
+  width: min(94vw, 38rem);
+  max-height: 96dvh;
+  padding: clamp(0.8rem, 3vw, 1.5rem);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+}
+.present-dialog::backdrop {
+  background: rgb(4 7 20 / 85%);
+  backdrop-filter: blur(8px);
+}
+.present-dialog .present-art {
+  width: min(100%, max(12rem, 100dvh - 13rem));
+  margin: 1rem auto;
+  border-radius: 0.65rem;
+  image-rendering: pixelated;
+  background: white;
+}
+.present-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.present-actions .btn {
+  flex: 1 0 auto;
+  min-height: 44px;
+}
