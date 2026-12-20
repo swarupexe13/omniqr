@@ -23,6 +23,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { BrandMark } from './components/BrandMark';
 import { ThemeToggle } from './components/ThemeToggle';
+import { InstallAppButton } from './components/InstallAppButton';
 import { QrArtwork } from './components/QrArtwork';
 import { RasterArtwork } from './components/RasterArtwork';
 import { PreviewPlaceholder } from './components/PreviewPlaceholder';
@@ -654,6 +655,7 @@ export function App() {
             <span className="rail-pulse" aria-hidden="true" />
             Local only · nothing uploaded
           </p>
+          <InstallAppButton />
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}

@@ -114,6 +114,8 @@ described below.**
   [colour-code research note](docs/research/phase-5-colour-codes.md).
 - Light and dark interfaces, keyboard-accessible controls, reduced-motion support, and a
   responsive layout (desktop rail → single-column mobile workflow) are included.
+- Install OmniQR as a home-screen app from supported browsers. On iPhone and iPad, the app
+  explains the Safari Share → Add to Home Screen steps.
 
 ### Not implemented yet
 
