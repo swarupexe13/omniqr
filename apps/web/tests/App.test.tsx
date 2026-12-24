@@ -12,6 +12,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../src/App';
 import { decodeArtisticImage } from '../src/lib/artisticImage';
+import { DRAFT_STORAGE_KEY, ONBOARDING_STORAGE_KEY } from '../src/lib/draft';
 
 const {
   addHistoryEntryMock,
@@ -772,6 +773,7 @@ describe('App', () => {
       ['b', /Bulk generation/i],
       ['g', /^Settings$/i],
       ['h', /^History$/i],
+      ['a', /^Account & vault$/i],
     ];
     for (const [key, name] of shortcuts) {
       fireEvent.keyDown(window, { key, altKey: true });
@@ -803,11 +805,69 @@ describe('App', () => {
       /file transfer codes/i,
       /bulk generation from csv/i,
       /view history/i,
+      /account and vault/i,
       /^settings$/i,
       /switch to dark mode/i,
     ]) {
       expect(within(header).getByRole('button', { name })).toBeTruthy();
     }
     expect(within(header).getByRole('link', { name: /source on github/i })).toBeTruthy();
+  });
+
+  it('shows a one-time local onboarding notice that opens account setup or can be dismissed', async () => {
+    const user = userEvent.setup();
+    const first = render(<App />);
+
+    expect(
+      screen.getByRole('region', { name: /your qr studio, kept on this device/i }),
+    ).toBeTruthy();
+    expect(window.localStorage.getItem(ONBOARDING_STORAGE_KEY)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Set up your workspace' }));
+    expect(screen.getByRole('dialog', { name: 'Account & vault' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: /your qr studio/i })).toBeNull();
+    expect(window.localStorage.getItem(ONBOARDING_STORAGE_KEY)).toBe('1');
+
+    await user.click(screen.getByRole('button', { name: 'Close account and vault' }));
+    first.unmount();
+
+    const second = render(<App />);
+    expect(screen.queryByRole('region', { name: /your qr studio/i })).toBeNull();
+    second.unmount();
+
+    window.localStorage.removeItem(ONBOARDING_STORAGE_KEY);
+    const third = render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Start creating' }));
+    expect(screen.queryByRole('region', { name: /your qr studio/i })).toBeNull();
+    third.unmount();
+    expect(window.localStorage.getItem(ONBOARDING_STORAGE_KEY)).toBe('1');
+  });
+
+  it('restores an autosaved plain-text draft after a reload and lets the user discard it', async () => {
+    const user = userEvent.setup();
+    const first = render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Start creating' }));
+
+    await user.type(screen.getByLabelText(/content/i), 'Unsent draft message');
+    expect(JSON.parse(window.localStorage.getItem(DRAFT_STORAGE_KEY) ?? '{}')).toMatchObject({
+      version: 1,
+      mode: 'text',
+      text: 'Unsent draft message',
+    });
+    expect(screen.queryByText('Draft restored from this browser.')).toBeNull();
+    first.unmount();
+
+    render(<App />);
+    expect((screen.getByLabelText(/content/i) as HTMLTextAreaElement).value).toBe(
+      'Unsent draft message',
+    );
+    expect(screen.getByText('Draft restored from this browser.')).toBeTruthy();
+    expect(screen.getByRole('img', { name: /generated qr code preview/i })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Discard draft' }));
+    expect((screen.getByLabelText(/content/i) as HTMLTextAreaElement).value).toBe('');
+    expect(screen.queryByText('Draft restored from this browser.')).toBeNull();
+    expect(window.localStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull();
+    expect(screen.getByRole('img', { name: /no qr code generated yet/i })).toBeTruthy();
   });
 });

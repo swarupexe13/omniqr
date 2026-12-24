@@ -179,6 +179,35 @@ It will not be labelled production-ready without reproducible evidence.
 - [ ] Optional hosted unlock page for Mode A smartphone links — requires explicit deployment
       approval and hosting
 
+## Product evolution — local-first account foundations (post-redesign)
+
+- [x] Local browser profile (display name) in the existing IndexedDB settings store, with
+      validation and remove action
+- [x] Private encrypted vault snapshot (history, settings, profile) using Argon2id +
+      AES-256-GCM: create/replace, optional removal of plain-text history after vault save,
+      unlock/lock, restore with existing-ID skipping, delete, and encrypted backup JSON
+      export/import
+- [x] **Account & vault** workspace dialog (rail + `Alt+A`): local profile, vault state and
+      actions, optional cloud account status, and local data export/erase
+- [x] Local data export (`omniqr-local-export` v1) and erase-all-local-data (history, settings,
+      profile, vault, draft, onboarding state, local cloud session)
+- [x] Plain-text studio draft autosave with restore notice and discard; one-time dismissible
+      onboarding notice
+- [x] Dependency-free Supabase Auth REST adapter (email one-time code, Google OAuth PKCE,
+      session refresh, local sign-out) gated on build-time `VITE_SUPABASE_URL` and
+      `VITE_SUPABASE_ANON_KEY`, with an honest "Not configured" state and explicit "signing in
+      does not upload your library" copy
+- [x] Tests: core vault/profile storage, cloud-auth adapter against mocked HTTP, draft/onboarding
+      helpers, AccountView flows, App shortcuts/draft/onboarding integration, and axe-core audit
+      for the Account & vault dialog
+- [ ] Verify the cloud auth adapter against a real Supabase project (email delivery and Google
+      OAuth redirect allow-list require real credentials)
+- [ ] Cloud sync/backup of history, settings, profile, or vault — **not implemented**; signing in
+      never uploads or syncs data
+- [ ] Account dashboard, collections/folders, templates library, and cross-device vault views
+- [ ] Cloud-side account deletion and data controls
+- [ ] Dynamic/editable QR, analytics, native packaging, and full interface localisation
+
 ## Non-goals and constraints
 
 - No proprietary cryptography.

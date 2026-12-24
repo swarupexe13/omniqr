@@ -12,9 +12,12 @@ the honest counterpart to the feature list in the [README](../README.md) and
   (smartphone unlock links) requires the user to host the built static `unlock.html` at an HTTPS
   address they control; the project does not provide or deploy an unlock host. A local Vite dev
   server is available for local use only.
-- **Local-first only.** There is no account, cloud sync, analytics, telemetry, or server API.
-  History and settings stay in the browser's local storage (IndexedDB, plus a theme mirror in
-  `localStorage`); clearing site data deletes them, and there is no cross-device sync.
+- **Local-first only.** No OmniQR server, analytics, telemetry, or server API exists. History,
+  settings, the optional local profile, and the encrypted vault record stay in the browser's
+  IndexedDB; theme, plain-text draft, and onboarding flags use `localStorage`, and cloud auth
+  keeps its session and PKCE verifier in browser storage. Clearing site data deletes local data,
+  and there is no cross-device sync. Optional cloud sign-in is only a client adapter to a
+  user-configured Supabase project and does not upload or back up anything.
 - **Physical-device behaviour is unverified.** Automated tests drive headless desktop Chromium
   and Edge, plus happy-dom unit tests. Real phone cameras, Safari/iOS, Firefox, Google Lens and
   other third-party scanner apps, printed codes, and screen readers have **not** been tested on
@@ -55,6 +58,14 @@ are shown for them:
 - **Thousands-of-files/directory transfer, multi-file folder support, fountain codes.** v1 uses
   chunked frames with SHA-256 integrity and XOR parity for multi-frame text; large-scale
   fountain/RaptorQ codes remain future research.
+- **Cloud sync, cloud backup, collections/folders, templates, and hosted dashboards.** None are
+  implemented. Signing in only creates a cloud auth session on this device; it never uploads
+  history, settings, the local profile, or the vault, and the dialog states that cloud sync is
+  not enabled. No mock sync status or fake upload is shown.
+- **Hosted accounts, billing, SMS one-time codes, social sign-in beyond Google, and realtime
+  collaboration.** Only email-code and Google PKCE sign-in through an optional Supabase project
+  are wired, and only when both `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are present at
+  build time. No Supabase project, SMTP service, or Google OAuth client is included.
 
 ## 3. 3D visualization and design-system caveats
 
@@ -125,7 +136,52 @@ Measured numbers and methodology are in
   Generation and exports are independently decoded before being offered, but print quality,
   lighting, camera angle, and cover-image contrast can still affect real scans.
 
-## 6. Accessibility verification limits
+## 6. Local account, vault, draft, and cloud-auth limits
+
+- **The local profile is not an account.** It is a display name (trimmed, 1–60 characters) kept
+  in this browser's IndexedDB only; it grants no identity, ownership, or recovery capability.
+  Nothing on this device verifies who created it.
+- **The private vault is an encrypted snapshot, not live sync or a full backup system.** Saving
+  snapshots the current history, settings, and local profile into one ciphertext envelope. Later
+  changes are not reflected until the vault is saved again (replacing it re-encrypts the current
+  library with the new passphrase). Restoring applies the snapshot's settings and profile and
+  inserts snapshot history entries whose IDs are not already present; it skips existing IDs and
+  does not delete newer history. Replacing a vault does not ask for the old passphrase; anyone
+  with access to this unlocked browser session can overwrite the stored vault. **There is no
+  passphrase recovery**, no key rotation beyond re-encrypting into a new vault, no per-entry
+  selective restore, and no independent audit of this vault workflow.
+- **Deleting or importing vaults.** The optional "remove plain-text history after saving"
+  checkbox clears local history only after the encrypted snapshot is stored. Deleting a vault
+  leaves history and settings untouched. Exported `omniqr-vault-backup` JSON contains the
+  ciphertext envelope and metadata (`entryCount`, timestamps) but never the passphrase;
+  importing a backup replaces the locally stored vault record after schema validation.
+- **Data export is plain text for non-vault data.** `omniqr-local-export` JSON includes history,
+  settings, and the display name in readable form plus the encrypted vault record; store and
+  share it accordingly. **Erase local data** deletes both IndexedDB stores (history and
+  settings, which also holds profile and vault) and the local draft, onboarding state, and
+  cloud session in this origin, and resets app state to defaults. It cannot reach other
+  browsers, profiles, devices, backups, or a cloud auth account.
+- **Plain-text drafts use unencrypted `localStorage`.** Only the text content mode autosaves a
+  draft (`omniqr-draft-v1`); structured, artistic, and secure forms do not. Drafts are
+  origin-local, last-write-wins across tabs, survive reloads, and can be discarded explicitly;
+  sensitive text should not be left in an unattended browser profile. When storage is
+  unavailable, drafting fails silently while editing still works in memory.
+- **Onboarding is a dismissible local notice.** Dismissal is stored in `localStorage`; clearing
+  site data shows it again. It is not an account setup wizard and does not track completion.
+- **Cloud sign-in is optional and unverified against a live project.** Without both build-time
+  Supabase env vars, no cloud controls are offered and the dialog says "Not configured".
+  When configured, only email one-time-code and Google OAuth PKCE flows over Supabase GoTrue
+  REST endpoints are implemented (no Supabase SDK, password login, magic link, SMS, or other
+  providers). Email delivery depends on the project's SMTP setup; Google callbacks require the
+  site/redirect URL to be allow-listed in that project; HTTPS is required except for loopback
+  development URLs. Automated tests exercise the adapter against mocked HTTP responses and
+  stubbed browser navigation, **not a real Supabase project, inbox, or Google OAuth consent
+  screen**. PKCE verifiers live in `sessionStorage` for up to ten minutes; session tokens live
+  in `localStorage` until sign-out, local data erase, or expiry rejection. Signing out clears
+  the local session and calls the logout endpoint when possible; it does not delete the cloud
+  auth user, and no account-deletion flow is provided.
+
+## 7. Accessibility verification limits
 
 - Automated axe-core audits (WCAG A/AA rules) pass across the application, dialogs, stage, and
   unlock page, and keyboard behaviour is covered by tests. **Manual testing with real screen
@@ -137,12 +193,13 @@ Measured numbers and methodology are in
 - Mobile layout is verified in headless browsers at 390×844 with no horizontal overflow, not on
   physical touch devices.
 
-## 7. Known deliberate UI behaviours
+## 8. Known deliberate UI behaviours
 
-- Keyboard shortcuts `Alt+S`, `Alt+M`, `Alt+F`, `Alt+B`, `Alt+H`, `Alt+G` open workspace tools
-  and `Alt+K` opens the shortcut sheet; `Escape` closes the open dialog. Other tool shortcuts are
-  ignored while a dialog is open so a modal cannot be silently replaced. Some browsers or
-  operating systems reserve `Alt` combinations; the sidebar stays the primary navigation.
+- Keyboard shortcuts `Alt+S`, `Alt+M`, `Alt+F`, `Alt+B`, `Alt+H`, `Alt+A`, `Alt+G` open workspace
+  tools and `Alt+K` opens the shortcut sheet; `Escape` closes the open dialog. Other tool
+  shortcuts are ignored while a dialog is open so a modal cannot be silently replaced. Some
+  browsers or operating systems reserve `Alt` combinations; the sidebar stays the primary
+  navigation.
 - History rename/label and bulk tag edits use `prompt()`/`confirm()` for destructive or free-text
   actions; these are native browser dialogs and are not restyled. Renaming changes only the
   optional label and never rewrites the stored payload.

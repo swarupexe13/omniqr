@@ -6,8 +6,10 @@ OmniQR is a local-first web application backed by a framework-independent TypeSc
 creates standard QR codes (plain, structured presets, RFC 5545 events, optional OmniQR Secure
 envelopes, and artistically embedded cover images) and scans standard QR codes from uploaded
 images, the clipboard, or a live camera. It renders previews, exports PNG/SVG/PDF, records local
-history, and presents decoded content safely. It has no OmniQR server, database, account system,
-analytics, or network API.
+history, and presents decoded content safely. It has no OmniQR server, database, analytics, or
+network API, and all local features work without an account. An optional client-side Supabase
+Auth adapter (email one-time code and Google PKCE sign-in) activates only when build-time
+Supabase settings are provided and does not upload or sync any library data.
 
 Mode A unlock links point to a static `/unlock.html` page that users can host themselves. That
 page is part of the static web build and decrypts fragments locally; it requires no backend.
@@ -23,7 +25,8 @@ page is part of the static web build and decrypts fragments locally; it requires
 │  cover image decode  ─► core artistic render  ─► PNG/SVG/PDF export   │
 │  secure builder      ─► core Mode A/B logic   ─► /unlock.html page    │
 │  upload / clipboard / camera ─► core decode ─► classify ─► unlock UI  │
-│  export/use actions  ─► IndexedDB history & settings; PWA shell      │
+│  export/use actions  ─► IndexedDB history, settings, profile & vault │
+│  account & vault UI  ─► optional Supabase Auth REST (unconfigured)    │
 └───────────────────────────────┬──────────────────────────────────────┘
                                 │
 ┌───────────────────────────────▼──────────────────────────────────────┐
@@ -36,7 +39,8 @@ page is part of the static web build and decrypts fragments locally; it requires
 │  artistic.ts   pure-TS RGBA compositing + protected-module mask      │
 │  pipeline.ts   classify, encodeQr, generateQrPipeline, verification  │
 │  render/raster/SVG/PDF-ready matrix, decode via jsQR                 │
-│  storage.ts    IndexedDB history/settings schema + validation        │
+│  storage.ts    IndexedDB history/settings/profile/vault schema        │
+│  vault.ts      Argon2id + AES-256-GCM vault snapshot create/unlock    │
 │  multi-frame/binary/archive/ZIP/CSV primitives                       │
 └──────────────────────────────────────────────────────────────────────┘
 ```

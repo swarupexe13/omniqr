@@ -5,7 +5,7 @@ import { MoonIcon, SunIcon } from './icons';
 
 type Theme = 'light' | 'dark';
 
-const THEME_STORAGE_KEY = 'omniqr-theme';
+export const THEME_STORAGE_KEY = 'omniqr-theme';
 
 function getInitialTheme(): Theme {
   if (typeof document === 'undefined') {

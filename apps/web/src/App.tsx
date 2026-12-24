@@ -3,6 +3,7 @@ import {
   analyzeQrCapacity,
   classifyPayload,
   decodeClassicQr,
+  DEFAULT_SETTINGS,
   encodeQr,
   ERROR_CORRECTION_LEVELS,
   ERROR_CORRECTION_RECOVERY,
@@ -22,7 +23,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { BrandMark } from './components/BrandMark';
-import { ThemeToggle } from './components/ThemeToggle';
+import { THEME_STORAGE_KEY, ThemeToggle } from './components/ThemeToggle';
 import { InstallAppButton } from './components/InstallAppButton';
 import { PresentQr } from './components/PresentQr';
 import { QrArtwork } from './components/QrArtwork';
@@ -30,6 +31,7 @@ import { RasterArtwork } from './components/RasterArtwork';
 import { PreviewPlaceholder } from './components/PreviewPlaceholder';
 import { QrStage, StagePlaceholder } from './components/QrStage';
 import { StructuredEditor } from './components/StructuredEditor';
+import { AccountView } from './components/AccountView';
 import { ScanView } from './components/ScanView';
 import { HistoryView } from './components/HistoryView';
 import { SettingsView } from './components/SettingsView';
@@ -65,6 +67,13 @@ import {
 import { exportArtisticQr, type ArtisticArtifact } from './lib/artisticExport';
 import { detectInput } from './lib/classify';
 import { cn } from './lib/cn';
+import {
+  clearDraft,
+  dismissOnboarding,
+  isOnboardingDismissed,
+  loadDraft,
+  saveDraft,
+} from './lib/draft';
 import { downloadQrPng, downloadQrSvg, EXPORT_SIZES, type ExportSize } from './lib/download';
 import { countCharacters, formatNumber } from './lib/format';
 import { CONTENT_MODES, MODE_STATUS, type ContentMode } from './lib/presets';
@@ -113,6 +122,7 @@ const SHORTCUTS: readonly { readonly keys: string; readonly label: string }[] = 
   { keys: 'Alt + F', label: 'File transfer codes' },
   { keys: 'Alt + B', label: 'Bulk generation from CSV' },
   { keys: 'Alt + H', label: 'History library' },
+  { keys: 'Alt + A', label: 'Account, vault and data' },
   { keys: 'Alt + G', label: 'Settings' },
   { keys: 'Alt + K', label: 'Keyboard shortcuts' },
   { keys: 'Esc', label: 'Close the open dialog' },
@@ -133,7 +143,7 @@ function applyTheme(theme: AppSettings['theme']): void {
   }
   document.documentElement.classList.toggle('dark', dark);
   try {
-    window.localStorage.setItem('omniqr-theme', dark ? 'dark' : 'light');
+    window.localStorage.setItem(THEME_STORAGE_KEY, dark ? 'dark' : 'light');
   } catch {
     // Storage can be unavailable in private or restricted browser contexts.
   }
@@ -190,8 +200,11 @@ function verifyClassicRaster(payload: string, matrix: QrMatrix, targetSize: Expo
 }
 
 export function App() {
+  const [initialDraft] = useState(() => loadDraft());
   const [mode, setMode] = useState<ContentMode>('text');
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialDraft?.text ?? '');
+  const [draftRestored, setDraftRestored] = useState(initialDraft !== null);
+  const [showOnboarding, setShowOnboarding] = useState(() => !isOnboardingDismissed());
   const [structuredPayload, setStructuredPayload] = useState('');
   const [structuredError, setStructuredError] = useState<string | null>(null);
   const [artisticArtifact, setArtisticArtifact] = useState<ArtisticArtifact | null>(null);
@@ -205,6 +218,7 @@ export function App() {
   const [scanOpen, setScanOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [multiFrameOpen, setMultiFrameOpen] = useState(false);
   const [multiFrameText, setMultiFrameText] = useState('');
   const [photoOpen, setPhotoOpen] = useState(false);
@@ -212,6 +226,17 @@ export function App() {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const appliedSettingsRef = useRef<AppSettings | null>(null);
+
+  // Plain-text drafts are saved on every edit so a reload or closed tab does
+  // not lose typed content. Structured modes keep their own encoder state.
+  useEffect(() => {
+    if (mode !== 'text') return;
+    if (text.length > 0) {
+      saveDraft(text);
+    } else {
+      clearDraft();
+    }
+  }, [mode, text]);
 
   useEffect(() => {
     let cancelled = false;
@@ -391,11 +416,43 @@ export function App() {
     setStructuredError(null);
     setArtisticArtifact(null);
     setExportError(null);
+    setDraftRestored(false);
   }
 
   function handleTextChange(value: string) {
     setText(value);
+    setDraftRestored(false);
     setExportError(null);
+  }
+
+  function handleDiscardDraft(): void {
+    clearDraft();
+    setText('');
+    setDraftRestored(false);
+    setExportError(null);
+  }
+
+  function handleDismissOnboarding(): void {
+    dismissOnboarding();
+    setShowOnboarding(false);
+  }
+
+  function handleDataErased(): void {
+    appliedSettingsRef.current = DEFAULT_SETTINGS;
+    setShowPayloadInspector(DEFAULT_SETTINGS.showPayloadInspector);
+    setConfirmBeforeExport(DEFAULT_SETTINGS.confirmBeforeExport);
+    setUnlockPageUrl(DEFAULT_SETTINGS.unlockPageUrl);
+    setErrorCorrectionLevel(DEFAULT_SETTINGS.defaultErrorCorrection);
+    setExportSize(DEFAULT_SETTINGS.defaultExportSize);
+    applyTheme(DEFAULT_SETTINGS.theme);
+    setMode('text');
+    setText('');
+    setStructuredPayload('');
+    setStructuredError(null);
+    setArtisticArtifact(null);
+    setExportError(null);
+    setDraftRestored(false);
+    setShowOnboarding(true);
   }
 
   function handleStructuredChange(value: string, nextError: string | null) {
@@ -417,6 +474,7 @@ export function App() {
     setArtisticArtifact(null);
     setScanOpen(false);
     setExportError(null);
+    setDraftRestored(false);
   }
 
   function handleHistoryUse(entry: HistoryEntry) {
@@ -427,6 +485,7 @@ export function App() {
     setArtisticArtifact(null);
     setHistoryOpen(false);
     setExportError(null);
+    setDraftRestored(false);
   }
 
   function openMultiFrame(initialText = ''): void {
@@ -438,6 +497,7 @@ export function App() {
     scanOpen ||
     historyOpen ||
     settingsOpen ||
+    accountOpen ||
     multiFrameOpen ||
     photoOpen ||
     fileTransferOpen ||
@@ -457,6 +517,8 @@ export function App() {
           setHistoryOpen(false);
         } else if (settingsOpen) {
           setSettingsOpen(false);
+        } else if (accountOpen) {
+          setAccountOpen(false);
         } else if (multiFrameOpen) {
           setMultiFrameOpen(false);
         } else if (photoOpen) {
@@ -478,6 +540,7 @@ export function App() {
         f: () => setFileTransferOpen(true),
         b: () => setBulkOpen(true),
         h: () => setHistoryOpen(true),
+        a: () => setAccountOpen(true),
         g: () => setSettingsOpen(true),
         k: () => setShortcutsOpen(true),
       };
@@ -494,6 +557,7 @@ export function App() {
     scanOpen,
     historyOpen,
     settingsOpen,
+    accountOpen,
     multiFrameOpen,
     photoOpen,
     fileTransferOpen,
@@ -649,6 +713,20 @@ export function App() {
                 Alt H
               </span>
             </button>
+            <button
+              type="button"
+              onClick={() => setAccountOpen(true)}
+              className="rail-item"
+              aria-label="Account and vault"
+              aria-keyshortcuts="Alt+A"
+              title="Account, vault and data (Alt+A)"
+            >
+              <UserIcon className="size-4" />
+              <span>Account</span>
+              <span className="rail-key" aria-hidden="true">
+                Alt A
+              </span>
+            </button>
           </div>
         </nav>
 
@@ -710,6 +788,45 @@ export function App() {
             </button>
           </div>
         </div>
+
+        {showOnboarding ? (
+          <section className="onboarding-card" aria-labelledby="onboarding-title">
+            <div className="onboarding-copy">
+              <p className="eyebrow">
+                <span className="eyebrow-dot eyebrow-dot--cyan" aria-hidden="true" />
+                First time here
+              </p>
+              <p id="onboarding-title" className="onboarding-title">
+                Your QR studio, kept on this device
+              </p>
+              <p className="onboarding-lede">
+                Create and scan without an account. History, settings and an optional
+                passphrase-encrypted vault stay in this browser. Cloud sign-in appears only when a
+                Supabase project is configured at build time, and signing in does not upload your
+                library yet.
+              </p>
+            </div>
+            <div className="onboarding-actions">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  handleDismissOnboarding();
+                  setAccountOpen(true);
+                }}
+              >
+                Set up your workspace
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={handleDismissOnboarding}
+              >
+                Start creating
+              </button>
+            </div>
+          </section>
+        ) : null}
 
         <div className={cn('studio-grid', mode === 'artistic' && 'studio-grid--canvas')}>
           <section aria-labelledby="create-heading" className="editor-panel">
@@ -782,6 +899,19 @@ export function App() {
                   })}
                 </div>
               </fieldset>
+
+              {draftRestored && mode === 'text' ? (
+                <div className="draft-notice" role="status">
+                  <span>Draft restored from this browser.</span>
+                  <button
+                    type="button"
+                    onClick={handleDiscardDraft}
+                    className="link-quiet mono text-[0.66rem] uppercase"
+                  >
+                    Discard draft
+                  </button>
+                </div>
+              ) : null}
 
               <div className="content-shell">
                 {mode === 'text' ? (
@@ -1229,6 +1359,21 @@ export function App() {
       {bulkOpen && (
         <div className="modal-layer" role="dialog" aria-modal="true" aria-labelledby="bulk-title">
           <BulkView onClose={() => setBulkOpen(false)} />
+        </div>
+      )}
+
+      {accountOpen && (
+        <div
+          className="modal-layer"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="account-title"
+        >
+          <AccountView
+            onClose={() => setAccountOpen(false)}
+            onSettingsChange={handleSettingsChange}
+            onDataErased={handleDataErased}
+          />
         </div>
       )}
 

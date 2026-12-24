@@ -10,6 +10,36 @@ package release.
 
 ### Added
 
+- **Local-first account, vault, and data foundations:**
+  - New **Account & vault** dialog (`AccountView.tsx`, rail "Account" or `Alt+A`) with four
+    sections: local profile, private vault, optional cloud account, and your data. All local
+    features work without an account or network.
+  - Core storage extensions (`storage.ts`): versioned local profile and vault records in the
+    existing IndexedDB `settings` store (no schema bump), `restoreHistoryEntries` that preserves
+    entry IDs and skips existing ones, and `eraseAllLocalData`.
+  - New core vault module (`vault.ts`): encrypted snapshot of history, settings, and profile
+    using existing Argon2id + AES-256-GCM primitives; create/replace, optional removal of
+    plain-text history after saving, unlock with explicit wrong/empty/malformed/unsupported
+    errors, lock, idempotent restore, delete, and encrypted `omniqr-vault-backup` JSON
+    export/import. Passphrases are never stored or recoverable.
+  - Local data controls: export `omniqr-local-export` JSON (history, settings, profile, encrypted
+    vault record) and erase all local data (both IndexedDB stores, draft, onboarding state, and
+    local cloud session) with confirmation and honest failure reporting.
+  - Plain-text studio draft autosave (`omniqr-draft-v1` in `localStorage`) with a restore notice
+    and **Discard draft** action, plus a one-time dismissible onboarding notice.
+  - Optional cloud sign-in adapter (`apps/web/src/lib/cloudAuth.ts`): dependency-free Supabase
+    GoTrue REST calls with Web Crypto PKCE for Google, email one-time-code request/verify,
+    session refresh, and local sign-out. Disabled unless both `VITE_SUPABASE_URL` and
+    `VITE_SUPABASE_ANON_KEY` are configured at build time; the UI reports "Not configured"
+    otherwise and states clearly that signing in does **not** upload or sync library data. No
+    Supabase project, SMTP service, or OAuth client is bundled.
+  - Tests: core vault/profile/migration/erase tests (21), cloud-auth adapter tests (27), draft
+    and onboarding helper tests, AccountView tests (17), App shortcut/draft/onboarding tests,
+    and axe-core audit coverage for the Account & vault dialog. Total suite is now **558 tests**
+    (260 core, 256 web, 42 CLI).
+  - Documentation updated in `README.md`, `ROADMAP.md`, `docs/known-limitations.md`, and
+    `docs/architecture/overview.md`, including unconfigured cloud status and unsupported future
+    features (cloud sync, collections/folders, templates, dynamic QR).
 - **Spatial Encoding Studio redesign:**
   - New visual language and design system (`apps/web/src/styles.css`, documented in
     `docs/design-system.md`): dark flagship canvas `#080B14` / surface `#141B2D`, electric

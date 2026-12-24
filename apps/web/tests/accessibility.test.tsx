@@ -117,6 +117,18 @@ describe('accessibility audit', () => {
     await auditAccessibility(container);
   });
 
+  it('the account and vault dialog has no detectable violations', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /account and vault/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeTruthy();
+    });
+    expect(screen.getByRole('dialog', { name: /account & vault/i })).toBeTruthy();
+    await auditAccessibility(container);
+  });
+
   it('the scan view and unlock page have no detectable violations', async () => {
     const scan = render(<ScanView onPayloadDecoded={() => undefined} onClose={() => undefined} />);
     await auditAccessibility(scan.container);

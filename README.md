@@ -44,11 +44,50 @@ to 1 MiB across one or more codes. A standard camera can show raw text for these
 OmniQR Scan previews single-frame images, including existing codes. Use **Files → Reassemble**
 with all PNG codes for a multi-frame transfer. Unzip first if needed.
 
+## Account, vault and local data
+
+Open **Account** in the workspace rail or press `Alt+A` for the local-first **Account & vault**
+dialog. No account or network connection is required for any of it:
+
+- **Local profile:** an optional display name kept only in this browser's IndexedDB. It is not an
+  online identity and is never uploaded.
+- **Private vault:** encrypts a snapshot of local history, settings, and the local profile with a
+  passphrase using Argon2id + AES-256-GCM, stored as a ciphertext envelope in IndexedDB. You can
+  unlock and restore it into the library (existing history IDs are skipped, settings/profile are
+  applied), lock it, replace it, delete it, export an encrypted backup JSON, or import one. You
+  may remove plain-text history when saving so it remains only inside the vault. **There is no
+  passphrase recovery:** a lost passphrase means the vault cannot be decrypted.
+- **Your data:** export a JSON copy of local history, settings, profile, and encrypted vault
+  record, or erase all local OmniQR data from this browser. Erasing deletes IndexedDB stores, the
+  saved draft, onboarding state, and the local cloud session; it does not delete a cloud auth
+  account. Exported history and profile JSON are not encrypted.
+- **Draft and onboarding:** plain-text studio content autosaves to `localStorage`
+  (`omniqr-draft-v1`) with a restore notice and **Discard draft** action; structured, artistic,
+  and secure forms are not drafted. A dismissible first-run notice is stored locally.
+
+### Optional cloud sign-in (no cloud sync)
+
+Cloud sign-in is **not configured by default**, and the dialog says **Not configured**. A
+Supabase Auth adapter activates only when both build-time environment variables are set:
+
+```bash
+VITE_SUPABASE_URL=https://<project>.supabase.co
+VITE_SUPABASE_ANON_KEY=<public anon key>
+```
+
+When configured, the dialog supports email one-time-code sign-in and Google OAuth with PKCE via
+Supabase's REST endpoints (`/auth/v1/otp`, `/auth/v1/verify`, `/auth/v1/token`,
+`/auth/v1/logout`), plus session refresh and local sign-out. Configure the site URL/redirect URL
+in your Supabase project for Google callbacks. **Signing in does not upload, back up, or sync
+history, settings, the vault, or profile:** cloud sync is not implemented. No Supabase project,
+SMTP service, or OAuth client is included, and live identity flows have not been verified
+against a real project in this repository. See [known limitations](docs/known-limitations.md).
+
 ## Current status
 
 **Phases 1A–1C, 2, 3, 4, 5 (multi-frame core), 7 (CLI, bulk, self-hosted Docker build), the
-post-0.12 reliability audit, and the Spatial Encoding Studio UI redesign are implemented as
-described below.**
+post-0.12 reliability audit, the Spatial Encoding Studio UI redesign, and the local-first
+account/vault/data foundations are implemented as described below.**
 
 - A redesigned **Spatial Encoding Studio** interface: compact workspace rail, left input/config
   panel (`01 / Content`, `02 / Recovery`, Generate, Download), and a large interactive preview
@@ -66,7 +105,8 @@ described below.**
   actions, rename, export/import), settings, file transfer, multi-frame, and bulk generation
   views were rebuilt in the same language; existing accessible names, behaviours, and exports
   are preserved.
-- Keyboard shortcuts: `Alt+S / M / F / B / H / G` open the workspace tools, `Alt+K` opens the
+- Keyboard shortcuts: `Alt+S / M / F / B / H / A / G` open the workspace tools (Scan,
+  Multi-frame, File transfer, Bulk, History, Account & vault, Settings), `Alt+K` opens the
   shortcut sheet, and `Esc` closes the open dialog.
 - Enter text or a URL and get a live, standards-compliant QR code encoded as UTF-8 bytes with the
   smallest fitting version 1–40. A live byte-capacity bar reports usage, exact limits, and
@@ -102,9 +142,14 @@ described below.**
 - Choose error correction from L, M, Q, or H.
 - Download a PNG at 512, 1024, or 2048 px, a vector SVG for print, or an A4 vector PDF (lazy
   loaded).
-- Everything is generated locally in the browser. There is no account, analytics, upload, or
-  OmniQR server dependency. Mode A requires you to host the built static `unlock.html` at the
-  HTTPS address you configure; the project does not deploy it for you.
+- Local browser profile, passphrase-encrypted vault snapshot with restore and encrypted
+  backup/import, local data export/erase, plain-text draft restore, and one-time onboarding are
+  available from the **Account & vault** dialog (`Alt+A`). Optional Supabase sign-in stays
+  unconfigured unless build-time env vars are provided and never uploads library data.
+- Everything is generated locally in the browser. There is no OmniQR server, analytics, upload,
+  or server dependency, and all local features work without signing in. Mode A requires you to
+  host the built static `unlock.html` at the HTTPS address you configure; the project does not
+  deploy it for you.
 - Generated matrices are round-trip tested with independent QR decoders (`jsQR` and
   `zxing-wasm`), and exported files are checked by real-browser E2E with the independent
   ZXing-C++ decoder.
@@ -119,12 +164,14 @@ described below.**
 
 ### Not implemented yet
 
-Colour codes, animated transfer, perspective-corrected photo scanning, and
-multi-file directory support are **not** available. They are planned and documented in
-[ROADMAP.md](ROADMAP.md), not mocked in the interface. No hosted unlock service, accounts, or
-server-enforced rate limits exist, and the project has not received an independent security audit.
-Colour accents in the UI and 3D stage are decorative only and never encode data or change exports.
-Measurement conditions, device-testing gaps, and other caveats are listed in
+Colour codes, animated transfer, perspective-corrected photo scanning, multi-file directory
+support, cloud sync/backup, collections/folders, templates, and hosted accounts are **not**
+available. They are planned and documented in [ROADMAP.md](ROADMAP.md), not mocked in the
+interface. Optional cloud sign-in only authenticates a session on this device and does not
+upload data. No hosted unlock service, server-enforced rate limits, or cloud account deletion
+exist, and the project has not received an independent security audit. Colour accents in the UI
+and 3D stage are decorative only and never encode data or change exports. Measurement
+conditions, device-testing gaps, and other caveats are listed in
 [known limitations](docs/known-limitations.md).
 
 > **Naming note:** OmniQR is a working name. Unrelated commercial products use the same name
@@ -175,8 +222,10 @@ npm run check
 ```
 
 This runs formatting checks, ESLint, TypeScript checks, unit and integration tests, and a
-production build. The current suite is **455 automated tests**: 232 in the core package, 181 in
-the web application, and 42 in the CLI package. A separate real-browser E2E suite
+production build. The current suite is **558 automated tests**: 260 in the core package, 256 in
+the web application, and 42 in the CLI package, including local vault/profile encryption and
+storage tests, Account & vault UI flows, draft/onboarding behaviour, and mocked-HTTP cloud-auth
+adapter tests. A separate real-browser E2E suite
 (`python e2e/run_e2e.py`) starts the Vite dev server and drives headless Chromium through 30
 behaviour checks (capacity, event/ICS, Secure Mode A/B, artistic upload/export, history,
 settings, mobile layout) plus a clean-console check (31 checks in total); exported PNG/SVG
@@ -216,10 +265,15 @@ it.
 ## Security and privacy
 
 - Classic QR content is encoded in the browser and is not sent anywhere by this application.
-- Password-protected QR content is encrypted locally with AES-256-GCM + Argon2id. Mode A unlock
-  links carry only the ciphertext envelope in the URL fragment; passwords and plaintext never
-  enter the URL, and decrypted plaintext is not written to history. There is no server-enforced
-  rate limit and no independent security audit yet.
+- Password-protected QR content and local vault snapshots are encrypted locally with AES-256-GCM
+  - Argon2id. Mode A unlock links carry only the ciphertext envelope in the URL fragment;
+    passwords, vault passphrases, and plaintext never enter the URL, and decrypted plaintext is
+    not written to history. There is no server-enforced rate limit, vault passphrase recovery, or
+    independent security audit yet.
+- Exported local data JSON includes plain-text history, settings, and display name; vault backup
+  JSON and vault records contain only the encrypted envelope. Treat exported files accordingly.
+- Optional cloud sign-in, when configured, sends only auth requests to the configured Supabase
+  project; it does not upload library data. Cloud session tokens are kept in browser storage.
 - Exported SVG files do not contain the payload in metadata, titles, descriptions, or comments.
 - Untrusted colours and SVG metadata are validated or escaped.
 - No secrets belong in this repository or in generated history.

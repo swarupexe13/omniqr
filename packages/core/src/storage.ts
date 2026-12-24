@@ -55,11 +55,32 @@ export const DEFAULT_SETTINGS: AppSettings = {
   unlockPageUrl: '',
 };
 
+/** Optional display name kept only in this browser. */
+export interface LocalProfile {
+  readonly displayName: string;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+}
+
+/**
+ * Encrypted library snapshot stored locally. The envelope is produced with the
+ * OmniQR Secure format (Argon2id + AES-256-GCM); the passphrase is never stored.
+ */
+export interface VaultRecord {
+  readonly version: 1;
+  readonly envelope: string;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+  readonly entryCount: number;
+}
+
 const DB_NAME = 'omniqr';
 const DB_VERSION = 1;
 const HISTORY_STORE = 'history';
 const SETTINGS_STORE = 'settings';
 const SETTINGS_KEY = 'app';
+const PROFILE_KEY = 'profile';
+const VAULT_KEY = 'vault';
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -109,9 +130,7 @@ function openDb(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
-function stripKey<T extends Record<string, unknown>>(
-  obj: T | undefined,
-): Omit<T, 'key'> | undefined {
+function stripKey<T extends { key?: unknown }>(obj: T | undefined): Omit<T, 'key'> | undefined {
   if (!obj) return undefined;
   const { key: _key, ...rest } = obj;
   void _key;
@@ -157,6 +176,217 @@ export async function resetSettings(): Promise<AppSettings> {
     request.onsuccess = () => resolve(DEFAULT_SETTINGS);
     request.onerror = () =>
       reject(new Error(`Failed to reset settings: ${request.error?.message}`));
+  });
+}
+
+/** Reads the optional local profile. Returns null when none is stored or it is malformed. */
+export async function getProfile(): Promise<LocalProfile | null> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SETTINGS_STORE, 'readonly');
+    const store = tx.objectStore(SETTINGS_STORE);
+    const request = store.get(PROFILE_KEY);
+    request.onsuccess = () => {
+      const stored = stripKey(request.result as (LocalProfile & { key?: string }) | undefined) as
+        Partial<LocalProfile> | undefined;
+      if (
+        !stored ||
+        typeof stored.displayName !== 'string' ||
+        stored.displayName.length === 0 ||
+        typeof stored.createdAt !== 'number' ||
+        !Number.isFinite(stored.createdAt)
+      ) {
+        resolve(null);
+        return;
+      }
+      resolve({
+        displayName: stored.displayName,
+        createdAt: stored.createdAt,
+        updatedAt:
+          typeof stored.updatedAt === 'number' && Number.isFinite(stored.updatedAt)
+            ? stored.updatedAt
+            : stored.createdAt,
+      });
+    };
+    request.onerror = () => reject(new Error(`Failed to read profile: ${request.error?.message}`));
+  });
+}
+
+/** Creates or updates the local profile display name. */
+export async function saveProfile(input: { readonly displayName: string }): Promise<LocalProfile> {
+  const displayName = input.displayName.trim();
+  if (displayName.length === 0) {
+    throw new Error('Display name cannot be empty.');
+  }
+  if (displayName.length > 60) {
+    throw new Error('Display name must be 60 characters or fewer.');
+  }
+
+  const existing = await getProfile();
+  const now = Date.now();
+  const profile: LocalProfile = {
+    displayName,
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+  };
+
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SETTINGS_STORE, 'readwrite');
+    const store = tx.objectStore(SETTINGS_STORE);
+    const request = store.put({ key: PROFILE_KEY, ...profile });
+    request.onsuccess = () => resolve(profile);
+    request.onerror = () => reject(new Error(`Failed to save profile: ${request.error?.message}`));
+  });
+}
+
+/** Removes the local profile. */
+export async function deleteProfile(): Promise<boolean> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SETTINGS_STORE, 'readwrite');
+    const store = tx.objectStore(SETTINGS_STORE);
+    const request = store.delete(PROFILE_KEY);
+    request.onsuccess = () => resolve(true);
+    request.onerror = () =>
+      reject(new Error(`Failed to delete profile: ${request.error?.message}`));
+  });
+}
+
+/** Reads the encrypted vault record, or null when none is stored or it is malformed. */
+export async function getVaultRecord(): Promise<VaultRecord | null> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SETTINGS_STORE, 'readonly');
+    const store = tx.objectStore(SETTINGS_STORE);
+    const request = store.get(VAULT_KEY);
+    request.onsuccess = () => {
+      const stored = stripKey(request.result as (VaultRecord & { key?: string }) | undefined) as
+        Partial<VaultRecord> | undefined;
+      if (
+        !stored ||
+        stored.version !== 1 ||
+        typeof stored.envelope !== 'string' ||
+        stored.envelope.length === 0 ||
+        typeof stored.createdAt !== 'number' ||
+        !Number.isFinite(stored.createdAt) ||
+        typeof stored.updatedAt !== 'number' ||
+        !Number.isFinite(stored.updatedAt) ||
+        typeof stored.entryCount !== 'number' ||
+        !Number.isInteger(stored.entryCount) ||
+        stored.entryCount < 0
+      ) {
+        resolve(null);
+        return;
+      }
+      resolve({
+        version: 1,
+        envelope: stored.envelope,
+        createdAt: stored.createdAt,
+        updatedAt: stored.updatedAt,
+        entryCount: stored.entryCount,
+      });
+    };
+    request.onerror = () =>
+      reject(new Error(`Failed to read vault record: ${request.error?.message}`));
+  });
+}
+
+/** Persists the encrypted vault record. */
+export async function saveVaultRecord(record: VaultRecord): Promise<VaultRecord> {
+  if (
+    record.version !== 1 ||
+    record.envelope.length === 0 ||
+    !Number.isFinite(record.createdAt) ||
+    !Number.isFinite(record.updatedAt) ||
+    !Number.isInteger(record.entryCount) ||
+    record.entryCount < 0
+  ) {
+    throw new Error('The vault record is not valid.');
+  }
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SETTINGS_STORE, 'readwrite');
+    const store = tx.objectStore(SETTINGS_STORE);
+    const request = store.put({ key: VAULT_KEY, ...record });
+    request.onsuccess = () => resolve(record);
+    request.onerror = () =>
+      reject(new Error(`Failed to save vault record: ${request.error?.message}`));
+  });
+}
+
+/** Deletes the encrypted vault record. History and settings are not affected. */
+export async function deleteVaultRecord(): Promise<boolean> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SETTINGS_STORE, 'readwrite');
+    const store = tx.objectStore(SETTINGS_STORE);
+    const request = store.delete(VAULT_KEY);
+    request.onsuccess = () => resolve(true);
+    request.onerror = () =>
+      reject(new Error(`Failed to delete vault record: ${request.error?.message}`));
+  });
+}
+
+/**
+ * Restores entries into the library, preserving their ids and timestamps so a
+ * repeated restore skips entries that are already present.
+ */
+export async function restoreHistoryEntries(
+  entries: readonly HistoryEntry[],
+): Promise<{ readonly imported: number; readonly skipped: number }> {
+  if (entries.length === 0) {
+    return { imported: 0, skipped: 0 };
+  }
+
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(HISTORY_STORE, 'readwrite');
+    const store = tx.objectStore(HISTORY_STORE);
+    let imported = 0;
+    let skipped = 0;
+
+    for (const entry of entries) {
+      if (!isValidHistoryEntry(entry)) {
+        skipped++;
+        continue;
+      }
+      const getRequest = store.get(entry.id);
+      getRequest.onsuccess = () => {
+        if (getRequest.result) {
+          skipped++;
+        } else {
+          store.put(entry);
+          imported++;
+        }
+      };
+      getRequest.onerror = () => {
+        skipped++;
+      };
+    }
+
+    tx.oncomplete = () => resolve({ imported, skipped });
+    tx.onerror = () => reject(new Error(`Failed to restore history entries: ${tx.error?.message}`));
+    tx.onabort = () =>
+      reject(new Error(`Failed to restore history entries: ${tx.error?.message ?? 'aborted'}`));
+  });
+}
+
+/**
+ * Removes all local OmniQR data from IndexedDB: history, settings, local
+ * profile, and the encrypted vault record. Cloud sessions in localStorage are
+ * cleared separately by the caller.
+ */
+export async function eraseAllLocalData(): Promise<void> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([HISTORY_STORE, SETTINGS_STORE], 'readwrite');
+    tx.objectStore(HISTORY_STORE).clear();
+    tx.objectStore(SETTINGS_STORE).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(new Error(`Failed to erase local data: ${tx.error?.message}`));
+    tx.onabort = () =>
+      reject(new Error(`Failed to erase local data: ${tx.error?.message ?? 'aborted'}`));
   });
 }
 
@@ -514,7 +744,7 @@ export async function importHistory(json: string): Promise<ImportResult> {
   return { imported, skipped, errors };
 }
 
-function isValidHistoryEntry(entry: unknown): entry is Omit<
+export function isValidHistoryEntry(entry: unknown): entry is Omit<
   HistoryEntry,
   'id' | 'createdAt' | 'updatedAt'
 > & {
